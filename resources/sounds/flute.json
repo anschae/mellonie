@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "id": "flute",
+  "name": "Flute",
+  "family": "Woodwind",
+  "envelope": {
+    "tilt": -10,
+    "lowCut": 170,
+    "hfCap": 6500,
+    "formants": [
+      {
+        "f": 750,
+        "g": 5,
+        "q": 0.8
+      },
+      {
+        "f": 1900,
+        "g": -2,
+        "q": 1.2
+      }
+    ]
+  },
+  "sharpen": 0.75,
+  "dynBright": 0.2,
+  "drive": 0.0,
+  "noise": {
+    "type": "breath",
+    "partial": 0.16,
+    "partialBw": 260,
+    "colour": 0.07,
+    "colourHz": 2200,
+    "colourQ": 0.6,
+    "chiff": 0.45,
+    "chiffHz": 2800
+  },
+  "attackMs": 30,
+  "releaseMul": 1.0,
+  "ensemble": {
+    "voices": 1,
+    "detune": 3,
+    "vibRate": 5.0,
+    "vibDepth": 7,
+    "vibRandom": 0.3,
+    "vibDelay": 220
+  },
+  "octave": {
+    "down": 0,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 1,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}

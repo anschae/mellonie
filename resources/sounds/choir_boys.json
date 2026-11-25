@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "id": "choir_boys",
+  "name": "Boys Choir",
+  "family": "Choir",
+  "envelope": {
+    "tilt": -9.0,
+    "lowCut": 200,
+    "hfCap": 7500,
+    "formants": [
+      {
+        "f": 700,
+        "g": 8,
+        "q": 4
+      },
+      {
+        "f": 1100,
+        "g": 4,
+        "q": 5
+      },
+      {
+        "f": 3000,
+        "g": 1.5,
+        "q": 6
+      }
+    ]
+  },
+  "sharpen": 0.45,
+  "dynBright": 0.1,
+  "drive": 0.0,
+  "noise": {
+    "type": "air",
+    "partial": 0.1,
+    "partialBw": 260,
+    "colour": 0.08,
+    "colourHz": 3800,
+    "colourQ": 0.6,
+    "chiff": 0.0,
+    "chiffHz": 3000
+  },
+  "attackMs": 30,
+  "releaseMul": 1.4,
+  "ensemble": {
+    "voices": 8,
+    "detune": 10,
+    "vibRate": 5.2,
+    "vibDepth": 4,
+    "vibRandom": 0.4,
+    "vibDelay": 450
+  },
+  "octave": {
+    "down": 0,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 1,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}

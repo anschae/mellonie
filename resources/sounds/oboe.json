@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "id": "oboe",
+  "name": "Oboe",
+  "family": "Reed",
+  "envelope": {
+    "tilt": -3.0,
+    "lowCut": 250,
+    "hfCap": 8000,
+    "formants": [
+      {
+        "f": 600,
+        "g": -4,
+        "q": 1.5
+      },
+      {
+        "f": 1100,
+        "g": 9,
+        "q": 3.0
+      },
+      {
+        "f": 2800,
+        "g": 6,
+        "q": 2.5
+      },
+      {
+        "f": 4000,
+        "g": 2,
+        "q": 2.0
+      }
+    ]
+  },
+  "sharpen": 0.55,
+  "dynBright": 0.25,
+  "drive": 0.15,
+  "noise": {
+    "type": "breath",
+    "partial": 0.05,
+    "partialBw": 150,
+    "colour": 0.04,
+    "colourHz": 3000,
+    "colourQ": 1.0,
+    "chiff": 0.2,
+    "chiffHz": 3500
+  },
+  "attackMs": 22,
+  "releaseMul": 1.0,
+  "ensemble": {
+    "voices": 1,
+    "detune": 3,
+    "vibRate": 5.0,
+    "vibDepth": 6,
+    "vibRandom": 0.3,
+    "vibDelay": 300
+  },
+  "octave": {
+    "down": 0,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 1,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}

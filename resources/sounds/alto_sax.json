@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "id": "alto_sax",
+  "name": "Alto Sax",
+  "family": "Reed",
+  "envelope": {
+    "tilt": -4.0,
+    "lowCut": 130,
+    "hfCap": 7500,
+    "formants": [
+      {
+        "f": 500,
+        "g": 3,
+        "q": 1.2
+      },
+      {
+        "f": 1500,
+        "g": 9,
+        "q": 1.5
+      },
+      {
+        "f": 3000,
+        "g": 3,
+        "q": 2.0
+      }
+    ]
+  },
+  "sharpen": 0.4,
+  "dynBright": 0.45,
+  "drive": 0.2,
+  "noise": {
+    "type": "breath",
+    "partial": 0.1,
+    "partialBw": 250,
+    "colour": 0.08,
+    "colourHz": 2500,
+    "colourQ": 0.8,
+    "chiff": 0.15,
+    "chiffHz": 3000
+  },
+  "attackMs": 22,
+  "releaseMul": 1.0,
+  "ensemble": {
+    "voices": 1,
+    "detune": 4,
+    "vibRate": 5.2,
+    "vibDepth": 9,
+    "vibRandom": 0.4,
+    "vibDelay": 250
+  },
+  "octave": {
+    "down": 0,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 1,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}

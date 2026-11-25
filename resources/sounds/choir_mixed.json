@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "id": "choir_mixed",
+  "name": "Mixed Choir",
+  "family": "Choir",
+  "envelope": {
+    "tilt": -6.0,
+    "lowCut": 120,
+    "hfCap": 7000,
+    "formants": [
+      {
+        "f": 750,
+        "g": 10,
+        "q": 5
+      },
+      {
+        "f": 1150,
+        "g": 7,
+        "q": 6
+      },
+      {
+        "f": 2600,
+        "g": 3,
+        "q": 8
+      },
+      {
+        "f": 3300,
+        "g": 1.5,
+        "q": 8
+      }
+    ]
+  },
+  "sharpen": 0.3,
+  "dynBright": 0.15,
+  "drive": 0.0,
+  "noise": {
+    "type": "air",
+    "partial": 0.08,
+    "partialBw": 220,
+    "colour": 0.05,
+    "colourHz": 3000,
+    "colourQ": 0.7,
+    "chiff": 0.0,
+    "chiffHz": 3000
+  },
+  "attackMs": 30,
+  "releaseMul": 1.5,
+  "ensemble": {
+    "voices": 8,
+    "detune": 14,
+    "vibRate": 5.0,
+    "vibDepth": 15,
+    "vibRandom": 0.7,
+    "vibDelay": 350
+  },
+  "octave": {
+    "down": 0,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 1,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}

@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "id": "cello",
+  "name": "Cello",
+  "family": "Strings",
+  "envelope": {
+    "tilt": -5.0,
+    "lowCut": 60,
+    "hfCap": 6500,
+    "formants": [
+      {
+        "f": 180,
+        "g": 5,
+        "q": 2.0
+      },
+      {
+        "f": 350,
+        "g": 3,
+        "q": 2.5
+      },
+      {
+        "f": 700,
+        "g": -2,
+        "q": 1.5
+      },
+      {
+        "f": 1800,
+        "g": 4,
+        "q": 1.2
+      }
+    ]
+  },
+  "sharpen": 0.45,
+  "dynBright": 0.3,
+  "drive": 0.05,
+  "noise": {
+    "type": "rosin",
+    "partial": 0.06,
+    "partialBw": 100,
+    "colour": 0.03,
+    "colourHz": 3500,
+    "colourQ": 1.0,
+    "chiff": 0.0,
+    "chiffHz": 3000
+  },
+  "attackMs": 32,
+  "releaseMul": 1.3,
+  "ensemble": {
+    "voices": 2,
+    "detune": 6,
+    "vibRate": 5.0,
+    "vibDepth": 9,
+    "vibRandom": 0.4,
+    "vibDelay": 320
+  },
+  "octave": {
+    "down": 0.18,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 1,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}

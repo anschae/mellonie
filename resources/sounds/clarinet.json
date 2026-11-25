@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "id": "clarinet",
+  "name": "Clarinet",
+  "family": "Reed",
+  "envelope": {
+    "tilt": -8.0,
+    "lowCut": 140,
+    "hfCap": 4500,
+    "formants": [
+      {
+        "f": 400,
+        "g": 3,
+        "q": 1.0
+      },
+      {
+        "f": 1000,
+        "g": -3,
+        "q": 1.5
+      },
+      {
+        "f": 1600,
+        "g": 2,
+        "q": 2.0
+      }
+    ]
+  },
+  "sharpen": 0.5,
+  "dynBright": 0.2,
+  "drive": 0.05,
+  "noise": {
+    "type": "breath",
+    "partial": 0.06,
+    "partialBw": 180,
+    "colour": 0.04,
+    "colourHz": 2000,
+    "colourQ": 0.8,
+    "chiff": 0.15,
+    "chiffHz": 2500
+  },
+  "attackMs": 25,
+  "releaseMul": 1.0,
+  "ensemble": {
+    "voices": 1,
+    "detune": 3,
+    "vibRate": 5.0,
+    "vibDepth": 3,
+    "vibRandom": 0.3,
+    "vibDelay": 400
+  },
+  "octave": {
+    "down": 0,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 1,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}

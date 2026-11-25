@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "id": "trumpet",
+  "name": "Trumpet",
+  "family": "Brass",
+  "envelope": {
+    "tilt": -2.5,
+    "lowCut": 180,
+    "hfCap": 9000,
+    "formants": [
+      {
+        "f": 1200,
+        "g": 6,
+        "q": 1.0
+      },
+      {
+        "f": 2500,
+        "g": 4,
+        "q": 1.2
+      },
+      {
+        "f": 5000,
+        "g": 1,
+        "q": 1.5
+      }
+    ]
+  },
+  "sharpen": 0.4,
+  "dynBright": 0.9,
+  "drive": 0.4,
+  "noise": {
+    "type": "buzz",
+    "partial": 0.05,
+    "partialBw": 90,
+    "colour": 0.04,
+    "colourHz": 2500,
+    "colourQ": 0.8,
+    "chiff": 0.15,
+    "chiffHz": 3500
+  },
+  "attackMs": 22,
+  "releaseMul": 1.0,
+  "ensemble": {
+    "voices": 1,
+    "detune": 3,
+    "vibRate": 5.5,
+    "vibDepth": 6,
+    "vibRandom": 0.3,
+    "vibDelay": 350
+  },
+  "octave": {
+    "down": 0,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 1,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}

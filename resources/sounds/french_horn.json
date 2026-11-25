@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "id": "french_horn",
+  "name": "French Horn",
+  "family": "Brass",
+  "envelope": {
+    "tilt": -10.0,
+    "lowCut": 60,
+    "hfCap": 4000,
+    "formants": [
+      {
+        "f": 400,
+        "g": 5,
+        "q": 1.2
+      },
+      {
+        "f": 800,
+        "g": 2,
+        "q": 1.5
+      }
+    ]
+  },
+  "sharpen": 0.45,
+  "dynBright": 0.5,
+  "drive": 0.15,
+  "noise": {
+    "type": "buzz",
+    "partial": 0.03,
+    "partialBw": 70,
+    "colour": 0.02,
+    "colourHz": 1200,
+    "colourQ": 0.8,
+    "chiff": 0.0,
+    "chiffHz": 3000
+  },
+  "attackMs": 34,
+  "releaseMul": 1.2,
+  "ensemble": {
+    "voices": 2,
+    "detune": 4,
+    "vibRate": 4.8,
+    "vibDepth": 4,
+    "vibRandom": 0.3,
+    "vibDelay": 450
+  },
+  "octave": {
+    "down": 0,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 0.85,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}

@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "id": "violins",
+  "name": "Violins",
+  "family": "Strings",
+  "envelope": {
+    "tilt": -3.5,
+    "lowCut": 180,
+    "hfCap": 9000,
+    "formants": [
+      {
+        "f": 280,
+        "g": 5,
+        "q": 2.5
+      },
+      {
+        "f": 450,
+        "g": 4,
+        "q": 3.0
+      },
+      {
+        "f": 1000,
+        "g": -3,
+        "q": 1.5
+      },
+      {
+        "f": 2600,
+        "g": 7,
+        "q": 1.1
+      },
+      {
+        "f": 4500,
+        "g": 2,
+        "q": 1.5
+      }
+    ]
+  },
+  "sharpen": 0.45,
+  "dynBright": 0.3,
+  "drive": 0.05,
+  "noise": {
+    "type": "rosin",
+    "partial": 0.06,
+    "partialBw": 120,
+    "colour": 0.035,
+    "colourHz": 5000,
+    "colourQ": 1.0,
+    "chiff": 0.0,
+    "chiffHz": 3000
+  },
+  "attackMs": 30,
+  "releaseMul": 1.2,
+  "ensemble": {
+    "voices": 6,
+    "detune": 12,
+    "vibRate": 5.5,
+    "vibDepth": 10,
+    "vibRandom": 0.5,
+    "vibDelay": 300
+  },
+  "octave": {
+    "down": 0,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 1,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}

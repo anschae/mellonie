@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "id": "choir_male",
+  "name": "Male Choir",
+  "family": "Choir",
+  "envelope": {
+    "tilt": -8.0,
+    "lowCut": 80,
+    "hfCap": 5500,
+    "formants": [
+      {
+        "f": 380,
+        "g": 8,
+        "q": 5
+      },
+      {
+        "f": 620,
+        "g": 9,
+        "q": 5
+      },
+      {
+        "f": 1000,
+        "g": 6,
+        "q": 6
+      },
+      {
+        "f": 2400,
+        "g": 2,
+        "q": 8
+      }
+    ]
+  },
+  "sharpen": 0.3,
+  "dynBright": 0.15,
+  "drive": 0.0,
+  "noise": {
+    "type": "air",
+    "partial": 0.07,
+    "partialBw": 200,
+    "colour": 0.04,
+    "colourHz": 2500,
+    "colourQ": 0.7,
+    "chiff": 0.0,
+    "chiffHz": 3000
+  },
+  "attackMs": 32,
+  "releaseMul": 1.5,
+  "ensemble": {
+    "voices": 8,
+    "detune": 14,
+    "vibRate": 4.8,
+    "vibDepth": 14,
+    "vibRandom": 0.7,
+    "vibDelay": 350
+  },
+  "octave": {
+    "down": 0,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 1,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}

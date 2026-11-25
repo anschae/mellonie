@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "id": "trombone",
+  "name": "Trombone",
+  "family": "Brass",
+  "envelope": {
+    "tilt": -6.5,
+    "lowCut": 70,
+    "hfCap": 7000,
+    "formants": [
+      {
+        "f": 500,
+        "g": 6,
+        "q": 1.3
+      },
+      {
+        "f": 1200,
+        "g": 3,
+        "q": 1.5
+      },
+      {
+        "f": 2500,
+        "g": 1,
+        "q": 1.5
+      }
+    ]
+  },
+  "sharpen": 0.4,
+  "dynBright": 0.8,
+  "drive": 0.25,
+  "noise": {
+    "type": "buzz",
+    "partial": 0.04,
+    "partialBw": 80,
+    "colour": 0.03,
+    "colourHz": 1500,
+    "colourQ": 0.8,
+    "chiff": 0.0,
+    "chiffHz": 3000
+  },
+  "attackMs": 38,
+  "releaseMul": 1.0,
+  "ensemble": {
+    "voices": 2,
+    "detune": 5,
+    "vibRate": 5.0,
+    "vibDepth": 5,
+    "vibRandom": 0.3,
+    "vibDelay": 400
+  },
+  "octave": {
+    "down": 0,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 1,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}

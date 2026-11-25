@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "id": "choir_female",
+  "name": "Female Choir",
+  "family": "Choir",
+  "envelope": {
+    "tilt": -5.0,
+    "lowCut": 180,
+    "hfCap": 8000,
+    "formants": [
+      {
+        "f": 850,
+        "g": 10,
+        "q": 5
+      },
+      {
+        "f": 1250,
+        "g": 7,
+        "q": 6
+      },
+      {
+        "f": 2800,
+        "g": 4,
+        "q": 8
+      },
+      {
+        "f": 3500,
+        "g": 2,
+        "q": 8
+      }
+    ]
+  },
+  "sharpen": 0.3,
+  "dynBright": 0.15,
+  "drive": 0.0,
+  "noise": {
+    "type": "air",
+    "partial": 0.08,
+    "partialBw": 240,
+    "colour": 0.06,
+    "colourHz": 3500,
+    "colourQ": 0.7,
+    "chiff": 0.0,
+    "chiffHz": 3000
+  },
+  "attackMs": 28,
+  "releaseMul": 1.5,
+  "ensemble": {
+    "voices": 8,
+    "detune": 13,
+    "vibRate": 5.3,
+    "vibDepth": 15,
+    "vibRandom": 0.7,
+    "vibDelay": 330
+  },
+  "octave": {
+    "down": 0,
+    "up": 0,
+    "fifth": 0
+  },
+  "tape": {
+    "hfMul": 1,
+    "wowMul": 1
+  },
+  "levelTrim": 0
+}
