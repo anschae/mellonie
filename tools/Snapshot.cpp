@@ -28,8 +28,10 @@ int main (int argc, char* argv[])
     ed->setSize ((int) (mellonie::theme::kDesignW * scale), (int) (mellonie::theme::kDesignH * scale));
     auto& v = ed->getView();
     const std::pair<mellonie::MainView::Page, const char*> pages[] = {
-        { mellonie::MainView::Page::front, "front" }, { mellonie::MainView::Page::service, "service" },
+        { mellonie::MainView::Page::front, "front" }, { mellonie::MainView::Page::effects, "effects" }, { mellonie::MainView::Page::service, "service" },
         { mellonie::MainView::Page::learn, "learn" }, { mellonie::MainView::Page::timbre, "timbre" } };
+    proc.setParam (mellonie::pid::tubeOn, 1.0f);
+    proc.setParam (mellonie::pid::echoOn, 1.0f);
     for (auto& [pg, name] : pages)
     {
         v.showPage (pg);

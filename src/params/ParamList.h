@@ -66,9 +66,46 @@
     X (clunk, "Key Clunk", F, 0.0f, 1.0f, 0.0f, Sq, "%", noises, none, "A mechanical key clunk on every detected onset.") \
     X (padSoft, "Pressure Pad", F, 0.0f, 1.0f, 0.25f, Lin, "%", noises, none, "Softens the very start of each onset (the tape is pressed against the head).") \
     X (rvMix, "Reverb", F, 0.0f, 1.0f, 0.15f, Lin, "%", output, none, "Vintage room/plate reverb amount.") \
-    X (rvType, "Reverb Type", C, 0.0f, 0.0f, 1.0f, Lin, "", output, rvType, "Room or plate.") \
+    X (rvType, "Reverb Type", C, 0.0f, 0.0f, 1.0f, Lin, "", output, rvType, "Room, plate or spring (spring = the drippy, twangy spring tank).") \
     X (rvSize, "Reverb Size", F, 0.0f, 1.0f, 0.5f, Lin, "%", output, none, "Reverb size.") \
     X (rvDecay, "Reverb Decay", F, 0.2f, 8.0f, 1.6f, Log, "s", output, none, "Reverb decay time.") \
     X (rvDamp, "Reverb Damping", F, 0.0f, 1.0f, 0.5f, Lin, "%", output, none, "High-frequency damping of the reverb tail.") \
     X (width, "Stereo Width", F, 0.0f, 2.0f, 1.0f, Lin, "%", output, none, "Stereo width of the output (0 = mono).") \
+    X (tubeOn, "Tube Drive On", B, 0.0f, 1.0f, 0.0f, Lin, "", tube, none, "Warm tube saturation after the tape machine.") \
+    X (tubeDrive, "Tube Drive", F, 0.0f, 1.0f, 0.35f, Lin, "%", tube, none, "How hard the tube stage is driven: from a touch of warmth to a fat, compressed glow.") \
+    X (tubeWarmth, "Tube Warmth", F, 0.0f, 1.0f, 0.5f, Lin, "%", tube, none, "Bias asymmetry (even harmonics) and a gentle top-end roll-off. Higher = rounder, warmer.") \
+    X (tubeOut, "Tube Output", F, -12.0f, 12.0f, 0.0f, Lin, "dB", tube, none, "Output level of the tube stage (the drive is roughly level-compensated).") \
+    X (eqOn, "Console EQ On", B, 0.0f, 1.0f, 0.0f, Lin, "", console, none, "Program EQ in the style of 1950s/60s tube equalisers.") \
+    X (eqLowFreq, "EQ Low Frequency", C, 0.0f, 0.0f, 1.0f, Lin, "", console, eqLowFreq, "Frequency of the low shelf.") \
+    X (eqLowBoost, "EQ Low Boost", F, 0.0f, 12.0f, 0.0f, Lin, "dB", console, none, "Low-frequency boost. Boost AND attenuate together for the classic tight, round bass.") \
+    X (eqLowAtten, "EQ Low Atten", F, 0.0f, 12.0f, 0.0f, Lin, "dB", console, none, "Low-frequency attenuation (a little above the boost frequency).") \
+    X (eqHigh, "EQ High", F, -10.0f, 10.0f, 0.0f, Lin, "dB", console, none, "Presence / treble around 6 kHz.") \
+    X (eqAir, "EQ Air", F, 0.0f, 8.0f, 0.0f, Lin, "dB", console, none, "Gentle, open top-end shelf (16 kHz).") \
+    X (compOn, "Opto Comp On", B, 0.0f, 1.0f, 0.0f, Lin, "", console, none, "Smooth opto compressor (program-dependent release).") \
+    X (compPeak, "Peak Reduction", F, 0.0f, 1.0f, 0.4f, Lin, "%", console, none, "How much the opto compressor squeezes.") \
+    X (compGain, "Comp Gain", F, 0.0f, 18.0f, 3.0f, Lin, "dB", console, none, "Make-up gain of the compressor.") \
+    X (phOn, "Phaser On", B, 0.0f, 1.0f, 0.0f, Lin, "", phaser, none, "Slow 70s-style phaser (classic on string pads).") \
+    X (phRate, "Phaser Rate", F, 0.03f, 5.0f, 0.25f, Log, "Hz", phaser, none, "Sweep speed.") \
+    X (phDepth, "Phaser Depth", F, 0.0f, 1.0f, 0.75f, Lin, "%", phaser, none, "Sweep range.") \
+    X (phFeedback, "Phaser Feedback", F, 0.0f, 0.9f, 0.35f, Lin, "%", phaser, none, "Resonance: more pronounced, vocal sweep.") \
+    X (phStages, "Phaser Stages", C, 0.0f, 0.0f, 0.0f, Lin, "", phaser, phStages, "4 stages (smooth, two notches) or 6 stages (deeper, three notches).") \
+    X (phSpread, "Phaser Stereo", F, 0.0f, 1.0f, 0.5f, Lin, "%", phaser, none, "Phase offset between left and right sweep.") \
+    X (trOn, "Tremolo On", B, 0.0f, 1.0f, 0.0f, Lin, "", tremolo, none, "Soft opto-style amp tremolo.") \
+    X (trSync, "Tremolo Sync", C, 0.0f, 0.0f, 0.0f, Lin, "", tremolo, noteSync, "Free rate or synced to the host tempo.") \
+    X (trRate, "Tremolo Rate", F, 0.5f, 12.0f, 4.5f, Log, "Hz", tremolo, none, "Tremolo speed (when not synced).") \
+    X (trDepth, "Tremolo Depth", F, 0.0f, 1.0f, 0.5f, Lin, "%", tremolo, none, "Tremolo depth.") \
+    X (rotOn, "Rotary On", B, 0.0f, 1.0f, 0.0f, Lin, "", rotary, none, "Rotary speaker cabinet (horn + drum, Doppler, two microphones).") \
+    X (rotSpeed, "Rotary Speed", C, 0.0f, 0.0f, 0.0f, Lin, "", rotary, rotSpeed, "Slow (chorale) or fast (tremolo), with realistic speed-up and slow-down. Map a footswitch to it.") \
+    X (rotDrive, "Rotary Drive", F, 0.0f, 1.0f, 0.2f, Lin, "%", rotary, none, "Tube amp drive of the cabinet.") \
+    X (rotSpread, "Rotary Mic Spread", F, 0.0f, 1.0f, 0.7f, Lin, "%", rotary, none, "Stereo spread of the two microphones.") \
+    X (rotMix, "Rotary Mix", F, 0.0f, 1.0f, 1.0f, Lin, "%", rotary, none, "Cabinet vs. direct signal.") \
+    X (echoOn, "Tape Echo On", B, 0.0f, 1.0f, 0.0f, Lin, "", echo, none, "Tape echo with three playback heads, saturation and wobble in the repeats. Switching off lets the repeats die out.") \
+    X (echoHeads, "Echo Heads", C, 0.0f, 0.0f, 0.0f, Lin, "", echo, echoHeads, "Which playback heads are active (head 2 and 3 are 2x and 3x the time of head 1).") \
+    X (echoTime, "Echo Time", F, 40.0f, 1000.0f, 320.0f, Log, "ms", echo, none, "Repeat time of head 1 (tape speed). Turning it while playing gives the classic pitch glide.") \
+    X (echoSync, "Echo Sync", C, 0.0f, 0.0f, 0.0f, Lin, "", echo, noteSync, "Free time or head 1 synced to the host tempo.") \
+    X (echoRepeat, "Echo Repeat", F, 0.0f, 1.1f, 0.4f, Lin, "%", echo, none, "Feedback. Above 100 % the echo runs away (tape saturation keeps it in check).") \
+    X (echoMix, "Echo Intensity", F, 0.0f, 1.0f, 0.3f, Lin, "%", echo, none, "Level of the echoes.") \
+    X (echoTone, "Echo Tone", F, -1.0f, 1.0f, 0.0f, Lin, "", echo, none, "Darker (-) or brighter (+) repeats.") \
+    X (echoWow, "Echo Wobble", F, 0.0f, 1.0f, 0.3f, Lin, "%", echo, none, "Wow and flutter of the echo tape.") \
+    X (echoPing, "Echo Ping-Pong", B, 0.0f, 1.0f, 0.0f, Lin, "", echo, none, "Repeats alternate between left and right.") \
 

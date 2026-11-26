@@ -56,6 +56,10 @@ void MellonieProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     const int numIn = getTotalNumInputChannels();
     for (int ch = numIn; ch < buffer.getNumChannels(); ++ch)
         buffer.clear (ch, 0, buffer.getNumSamples());
+    if (auto* ph = getPlayHead())
+        if (const auto pos = ph->getPosition())
+            if (const auto bpm = pos->getBpm())
+                engine.setTempo (*bpm);
     engine.process (buffer, juce::jmax (1, numIn));
 }
 

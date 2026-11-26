@@ -52,6 +52,13 @@ void Engine::prepare (double sampleRate, int maxBlockSize)
     for (auto& t : tracks)
         t.prepare (sr, core.numBins());
     tape.prepare (sr);
+    tube.prepare (sr);
+    eq.prepare (sr);
+    opto.prepare (sr);
+    phaser.prepare (sr);
+    tremolo.prepare (sr);
+    rotary.prepare (sr);
+    echo.prepare (sr);
     reverb.prepare (sr);
     const int maxLat = SpectralCore::sizeFor (sr) + 8;
     dryDelay.prepare (maxLat);
@@ -97,6 +104,13 @@ void Engine::reset()
         t.reset();
     trackWasActive = {};
     tape.reset();
+    tube.prepare (sr);
+    eq.prepare (sr);
+    opto.prepare (sr);
+    phaser.prepare (sr);
+    tremolo.prepare (sr);
+    rotary.prepare (sr);
+    echo.reset();
     reverb.reset();
     dryDelay.clear();
     rawDelayL.clear();
@@ -596,12 +610,39 @@ void Engine::processChunk (const float* const* in, int numIn, float* outL, float
     ts.wowMul = wowMul;
     tape.process (wetL.data(), wetR.data(), n, evD, ts);
 
+    // ---- vintage effects
+    float* L = wetL.data();
+    float* R = wetR.data();
+    tube.process (L, R, n, p.on (pid::tubeOn), p.cur (pid::tubeDrive), p.cur (pid::tubeWarmth), p.cur (pid::tubeOut));
+    eq.process (L, R, n, p.on (pid::eqOn), p.choice (pid::eqLowFreq), p.cur (pid::eqLowBoost), p.cur (pid::eqLowAtten), p.cur (pid::eqHigh), p.cur (pid::eqAir));
+    opto.process (L, R, n, p.on (pid::compOn), p.cur (pid::compPeak), p.cur (pid::compGain));
+    phaser.process (L, R, n, p.on (pid::phOn), p.cur (pid::phRate), p.cur (pid::phDepth), p.cur (pid::phFeedback), p.choice (pid::phStages), p.cur (pid::phSpread));
+    {
+        const double beats = noteSyncBeats (p.choice (pid::trSync));
+        const float rate = beats > 0.0 ? (float) (tempo / 60.0 / beats) : p.cur (pid::trRate);
+        tremolo.process (L, R, n, p.on (pid::trOn), rate, p.cur (pid::trDepth));
+    }
+    rotary.process (L, R, n, p.on (pid::rotOn), p.choice (pid::rotSpeed) == 1, p.cur (pid::rotDrive), p.cur (pid::rotSpread), p.cur (pid::rotMix));
+    {
+        TapeEcho::Settings es;
+        es.on = p.on (pid::echoOn);
+        es.heads = p.choice (pid::echoHeads);
+        const double beats = noteSyncBeats (p.choice (pid::echoSync));
+        es.timeMs = beats > 0.0 ? (float) (beats * 60000.0 / tempo) : p.cur (pid::echoTime);
+        es.repeat = p.cur (pid::echoRepeat);
+        es.mix = p.cur (pid::echoMix);
+        es.tone = p.cur (pid::echoTone);
+        es.wow = p.cur (pid::echoWow);
+        es.pingPong = p.on (pid::echoPing);
+        echo.process (L, R, n, es);
+    }
+
     // ---- reverb
     const float rvMix = p.cur (pid::rvMix);
     if (rvMix > 0.0005f)
     {
         Reverb::Settings rs;
-        rs.plate = p.choice (pid::rvType) == 1;
+        rs.type = p.choice (pid::rvType);
         rs.size = p.cur (pid::rvSize);
         rs.decay = p.cur (pid::rvDecay);
         rs.damping = p.cur (pid::rvDamp);

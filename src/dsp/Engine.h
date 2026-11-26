@@ -16,6 +16,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "dsp/Analysis.h"
+#include "dsp/Effects.h"
 #include "dsp/InputStage.h"
 #include "dsp/ParamState.h"
 #include "dsp/PickupComp.h"
@@ -41,6 +42,9 @@ public:
 
     /** buffer: >= 2 channels (outputs), numIn = number of valid input channels (1 or 2). */
     void process (juce::AudioBuffer<float>& buffer, int numIn) noexcept;
+
+    /** Host tempo (audio thread, before process); <= 0 = unknown (synced effects fall back to 120 BPM). */
+    void setTempo (double bpm) noexcept { tempo = bpm > 20.0 && bpm < 400.0 ? bpm : tempo; }
 
     static int latencyFor (int mode, double sampleRate) noexcept { return mode == 1 ? SpectralCore::sizeFor (sampleRate) : 0; }
     double getTailSeconds() const noexcept { return 8.0; }
@@ -83,7 +87,15 @@ private:
     std::array<GrainShifter, 3> octShift;
     std::array<Track, 3> tracks;
     TapeMachine tape;
+    TubeDrive tube;
+    ConsoleEq eq;
+    OptoComp opto;
+    Phaser phaser;
+    Tremolo tremolo;
+    Rotary rotary;
+    TapeEcho echo;
     Reverb reverb;
+    double tempo = 120.0;
 
     // sounds
     std::vector<SoundData> factory;

@@ -266,6 +266,161 @@ void ServiceHatch::paint (juce::Graphics& g)
 }
 
 // ===========================================================================
+EffectsPage::EffectsPage (MellonieProcessor& p) : proc (p)
+{
+    enum K { knob, sw, combo };
+    struct Item { int index; K kind; const char* label; const char* up = "ON"; const char* down = "OFF"; };
+    struct Def { const char* title; const char* sub; int row; juce::Colour plate; bool dark; int onParam; std::vector<Item> items; };
+    const std::vector<Def> defs = {
+        { "TUBE DRIVE", "TRIODE STAGE", 0, juce::Colour (0xff3d4236), true, pid::tubeOn,
+          { { pid::tubeOn, sw, "POWER" }, { pid::tubeDrive, knob, "DRIVE" }, { pid::tubeWarmth, knob, "WARMTH" }, { pid::tubeOut, knob, "OUTPUT" } } },
+        { "CONSOLE EQ", "PROGRAM EQUALISER", 0, juce::Colour (0xff4f5b66), true, pid::eqOn,
+          { { pid::eqOn, sw, "POWER" }, { pid::eqLowFreq, combo, "LOW FREQ" }, { pid::eqLowBoost, knob, "BOOST" }, { pid::eqLowAtten, knob, "ATTEN" },
+            { pid::eqHigh, knob, "HIGH" }, { pid::eqAir, knob, "AIR" } } },
+        { "OPTO COMP", "LEVELLING AMPLIFIER", 0, juce::Colour (0xffb9bcb8), false, pid::compOn,
+          { { pid::compOn, sw, "POWER" }, { pid::compPeak, knob, "PEAK RED." }, { pid::compGain, knob, "GAIN" } } },
+        { "PHASER", "PHASE SHIFTER", 1, juce::Colour (0xffc0642a), true, pid::phOn,
+          { { pid::phOn, sw, "POWER" }, { pid::phRate, knob, "RATE" }, { pid::phDepth, knob, "DEPTH" }, { pid::phFeedback, knob, "COLOR" },
+            { pid::phStages, combo, "STAGES" }, { pid::phSpread, knob, "STEREO" } } },
+        { "TREMOLO", "OPTICAL", 1, juce::Colour (0xff2f6f6a), true, pid::trOn,
+          { { pid::trOn, sw, "POWER" }, { pid::trSync, combo, "SYNC" }, { pid::trRate, knob, "SPEED" }, { pid::trDepth, knob, "INTENSITY" } } },
+        { "ROTARY", "SPEAKER CABINET", 1, theme::woodMid, true, pid::rotOn,
+          { { pid::rotOn, sw, "POWER" }, { pid::rotSpeed, sw, "SPEED", "FAST", "SLOW" }, { pid::rotDrive, knob, "DRIVE" },
+            { pid::rotSpread, knob, "MIC SPREAD" }, { pid::rotMix, knob, "MIX" } } },
+        { "TAPE ECHO", "THREE-HEAD ECHO", 2, juce::Colour (0xff27382c), true, pid::echoOn,
+          { { pid::echoOn, sw, "POWER" }, { pid::echoHeads, combo, "HEADS" }, { pid::echoTime, knob, "TIME" }, { pid::echoSync, combo, "SYNC" },
+            { pid::echoRepeat, knob, "REPEAT" }, { pid::echoMix, knob, "INTENSITY" }, { pid::echoTone, knob, "TONE" }, { pid::echoWow, knob, "WOBBLE" },
+            { pid::echoPing, sw, "PING-PONG" } } },
+        { "REVERB", "ROOM / PLATE / SPRING", 2, juce::Colour (0xff1f1d1b), true, -1,
+          { { pid::rvType, combo, "TYPE" }, { pid::rvMix, knob, "MIX" }, { pid::rvSize, knob, "SIZE" }, { pid::rvDecay, knob, "DECAY" },
+            { pid::rvDamp, knob, "DAMPING" } } },
+    };
+    for (const auto& d : defs)
+    {
+        Unit u { d.title, d.sub, d.row, d.plate, d.dark, d.onParam, {}, {}, false };
+        for (const auto& it : d.items)
+        {
+            std::unique_ptr<juce::Component> c;
+            if (it.kind == knob)
+                c = std::make_unique<Knob> (p.apvts, it.index, it.label, Knob::Size::small, d.dark);
+            else if (it.kind == sw)
+                c = std::make_unique<ToggleSwitch> (p.apvts, it.index, it.label, it.up, it.down, d.dark);
+            else
+                c = std::make_unique<ParamCombo> (p.apvts, it.index, it.label, d.dark);
+            addAndMakeVisible (*c);
+            u.items.push_back (c.get());
+            owned.push_back (std::move (c));
+        }
+        units.push_back (u);
+    }
+}
+
+void EffectsPage::resized()
+{
+    const int slot = 58, gap = 14, rowH = 138, top = 32;
+    std::array<int, 3> rowW {};
+    // first pass: widths (to centre each row)
+    std::vector<int> widths;
+    for (auto& u : units)
+    {
+        int w = 16;
+        for (auto* c : u.items)
+            w += dynamic_cast<ParamCombo*> (c) != nullptr ? 84 : slot;
+        widths.push_back (w);
+        rowW[(size_t) u.row] += w + gap;
+    }
+    std::array<int, 3> x {};
+    for (int r = 0; r < 3; ++r)
+        x[(size_t) r] = (getWidth() - (rowW[(size_t) r] - gap)) / 2;
+    for (size_t i = 0; i < units.size(); ++i)
+    {
+        auto& u = units[i];
+        const int y = top + u.row * rowH;
+        u.bounds = { x[(size_t) u.row], y, widths[i], rowH - 8 };
+        int cx = u.bounds.getX() + 8;
+        for (auto* c : u.items)
+        {
+            const bool isCombo = dynamic_cast<ParamCombo*> (c) != nullptr;
+            const int w = isCombo ? 84 : slot;
+            if (isCombo)
+                c->setBounds (cx, y + 52, w, 48);
+            else
+                c->setBounds (cx, y + 36, w, 88);
+            cx += w;
+        }
+        x[(size_t) u.row] += widths[i] + gap;
+    }
+}
+
+void EffectsPage::tick()
+{
+    bool changed = false;
+    for (auto& u : units)
+    {
+        const bool lit = u.onParam >= 0 ? proc.getParam (u.onParam) >= 0.5f : proc.getParam (pid::rvMix) > 0.001f;
+        if (lit != u.lit)
+        {
+            u.lit = lit;
+            changed = true;
+        }
+    }
+    if (changed)
+        repaint();
+}
+
+void EffectsPage::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    // rack: dark backboard with rails
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1a1816), 0, 0, juce::Colour (0xff0e0d0c), 0, r.getHeight(), false));
+    g.fillRect (r);
+    g.setColour (theme::ink.withAlpha (0.75f));
+    g.fillRect (r.withHeight (26.0f));
+    g.setFont (theme::labelFont (19.0f));
+    g.setColour (theme::headerText);
+    g.drawText ("EFFECTS  -  TAPE > TUBE > EQ > COMP > PHASER > TREMOLO > ROTARY > ECHO > REVERB", r.withHeight (26.0f).toNearestInt(),
+                juce::Justification::centred);
+    for (auto& u : units)
+    {
+        auto b = u.bounds.toFloat();
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.fillRoundedRectangle (b.translated (2.0f, 3.0f), 6.0f);
+        g.setGradientFill (juce::ColourGradient (u.plate.brighter (0.12f), b.getX(), b.getY(), u.plate.darker (0.25f), b.getX(), b.getBottom(), false));
+        g.fillRoundedRectangle (b, 6.0f);
+        if (u.plate == theme::woodMid)
+        {
+            // rotary: walnut cabinet with a louvre grille
+            g.setColour (juce::Colours::black.withAlpha (0.25f));
+            for (float yy = b.getY() + 30.0f; yy < b.getBottom() - 6.0f; yy += 7.0f)
+                g.drawHorizontalLine ((int) yy, b.getX() + 6.0f, b.getRight() - 6.0f);
+        }
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.drawRoundedRectangle (b, 6.0f, 1.2f);
+        // name plate
+        auto plate = b.reduced (8.0f, 0.0f).withHeight (28.0f).translated (0.0f, 5.0f);
+        const auto text = u.dark ? theme::headerText : theme::ink;
+        g.setColour (text);
+        g.setFont (theme::labelFont (20.0f));
+        g.drawText (u.title, plate.withTrimmedLeft (22.0f), juce::Justification::centredLeft);
+        g.setFont (theme::labelFont (12.0f));
+        g.setColour (text.withAlpha (0.6f));
+        g.drawText (u.subtitle, plate.withTrimmedRight (6.0f), juce::Justification::centredRight);
+        // pilot lamp
+        const juce::Point<float> lc (plate.getX() + 9.0f, plate.getCentreY());
+        const auto lampCol = u.plate == juce::Colour (0xff3d4236) ? juce::Colour (0xffff7a2a) : theme::amber;
+        g.setColour (u.lit ? lampCol : theme::amberDim.darker (0.3f));
+        g.fillEllipse (lc.x - 5.0f, lc.y - 5.0f, 10.0f, 10.0f);
+        if (u.lit)
+        {
+            g.setGradientFill (juce::ColourGradient (lampCol.withAlpha (0.5f), lc.x, lc.y, juce::Colours::transparentBlack, lc.x + 16.0f, lc.y, true));
+            g.fillEllipse (lc.x - 16.0f, lc.y - 16.0f, 32.0f, 32.0f);
+        }
+        drawScrew (g, { b.getX() + 6.0f, b.getBottom() - 6.0f }, 3.0f);
+        drawScrew (g, { b.getRight() - 6.0f, b.getBottom() - 6.0f }, 3.0f, 1.3f);
+    }
+}
+
+// ===========================================================================
 PickupLearnPanel::PickupLearnPanel (MellonieProcessor& p)
     : proc (p), comp (p.apvts, pid::compAmt, "COMPENSATION", Knob::Size::normal, true), gain (p.apvts, pid::inGain, "INPUT GAIN", Knob::Size::normal, true)
 {

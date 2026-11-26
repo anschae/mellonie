@@ -47,6 +47,33 @@ private:
 };
 
 // ---------------------------------------------------------------------------
+/** The effects rack: each effect is drawn as its own small vintage unit. */
+class EffectsPage : public juce::Component
+{
+public:
+    explicit EffectsPage (MellonieProcessor& p);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void tick();
+
+private:
+    struct Unit
+    {
+        juce::String title, subtitle;
+        int row;
+        juce::Colour plate;
+        bool dark;
+        int onParam; // -1 = always on (reverb: lit when mix > 0)
+        std::vector<juce::Component*> items;
+        juce::Rectangle<int> bounds;
+        bool lit = false;
+    };
+    MellonieProcessor& proc;
+    std::vector<std::unique_ptr<juce::Component>> owned;
+    std::vector<Unit> units;
+};
+
+// ---------------------------------------------------------------------------
 class PickupLearnPanel : public juce::Component, private juce::Timer
 {
 public:

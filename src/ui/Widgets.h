@@ -62,7 +62,7 @@ private:
 class ParamCombo : public juce::Component
 {
 public:
-    ParamCombo (juce::AudioProcessorValueTreeState& apvts, int paramIndex, juce::String label);
+    ParamCombo (juce::AudioProcessorValueTreeState& apvts, int paramIndex, juce::String label, bool onDark = false);
     ~ParamCombo() override;
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -70,6 +70,7 @@ public:
 
 private:
     juce::String label;
+    bool onDark = false;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> att;
 };
 

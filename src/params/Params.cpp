@@ -10,6 +10,12 @@ const std::array<ParamSpec, pid::count> kSpecs = { {
 #undef ML_X
 } };
 
+double noteSyncBeats (int index) noexcept
+{
+    static const double beats[] = { 0.0, 0.25, 1.0 / 3.0, 0.5, 0.75, 2.0 / 3.0, 1.0, 1.5, 2.0 };
+    return (index > 0 && index < (int) std::size (beats)) ? beats[index] : 0.0;
+}
+
 int indexOf (const juce::String& id)
 {
     static const auto map = []
@@ -40,7 +46,12 @@ const juce::StringArray& choicesFor (ChoiceList list)
     static const juce::StringArray humFilter { "Off", "Auto", "50 Hz", "60 Hz" };
     static const juce::StringArray sustMode { "Natural", "Sustain" };
     static const juce::StringArray humFreq { "50 Hz", "60 Hz" };
-    static const juce::StringArray rvType { "Room", "Plate" };
+    static const juce::StringArray rvType { "Room", "Plate", "Spring" };
+    static const juce::StringArray eqLowFreq { "30 Hz", "60 Hz", "100 Hz" };
+    static const juce::StringArray phStages { "4 Stages", "6 Stages" };
+    static const juce::StringArray noteSync { "Free", "1/16", "1/8T", "1/8", "1/8.", "1/4T", "1/4", "1/4.", "1/2" };
+    static const juce::StringArray rotSpeed { "Slow", "Fast" };
+    static const juce::StringArray echoHeads { "1", "2", "3", "1+2", "2+3", "1+3", "1+2+3" };
     switch (list)
     {
         case ChoiceList::mode: return mode;
@@ -50,6 +61,11 @@ const juce::StringArray& choicesFor (ChoiceList list)
         case ChoiceList::sustMode: return sustMode;
         case ChoiceList::humFreq: return humFreq;
         case ChoiceList::rvType: return rvType;
+        case ChoiceList::eqLowFreq: return eqLowFreq;
+        case ChoiceList::phStages: return phStages;
+        case ChoiceList::noteSync: return noteSync;
+        case ChoiceList::rotSpeed: return rotSpeed;
+        case ChoiceList::echoHeads: return echoHeads;
         case ChoiceList::none: break;
     }
     return empty;
@@ -69,6 +85,12 @@ const char* sectionName (Section s)
         case Section::tape:     return "Tape Machine";
         case Section::noises:   return "Tape Noises";
         case Section::output:   return "Output & Reverb";
+        case Section::tube:     return "Tube Drive";
+        case Section::console:  return "Console";
+        case Section::phaser:   return "Phaser";
+        case Section::tremolo:  return "Tremolo";
+        case Section::rotary:   return "Rotary";
+        case Section::echo:     return "Tape Echo";
         case Section::count:    break;
     }
     return "";
@@ -101,10 +123,10 @@ juce::String formatValue (int index, float v, int maxLen)
         return juce::CharPointer_UTF8 ("\xe2\x88\x9e");
     if (index == pid::ensVoices && v < 0.5f)
         return "Sound";
-    if (index == pid::tilt || index == pid::formant || index == pid::speed)
+    if (index == pid::tilt || index == pid::formant || index == pid::speed || index == pid::echoTone)
     {
         if (std::abs (v) < 0.005f)
-            return index == pid::tilt ? "0" : "0 " + unit;
+            return (index == pid::tilt || index == pid::echoTone) ? "0" : "0 " + unit;
     }
 
     if (unit == "%")

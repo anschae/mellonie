@@ -16,7 +16,7 @@ public:
     void resized() override;
     void mouseUp (const juce::MouseEvent&) override;
 
-    enum class Page { front, service, learn, timbre };
+    enum class Page { front, effects, service, learn, timbre };
     void showPage (Page p);
     Page currentPage() const noexcept { return page; }
     void tick();          // ~30 Hz from the editor
@@ -26,6 +26,7 @@ public:
 
     FrontPanel front;
     ServiceHatch hatch;
+    EffectsPage effects;
     PickupLearnPanel learnPanel;
     TimbreLabPanel timbrePanel;
 
@@ -43,7 +44,7 @@ private:
     KeysRow keys;
     NameEntry nameEntry;
     juce::TextButton prevBtn { "<" }, nextBtn { ">" }, presetBtn { "Init" }, saveBtn { "SAVE" };
-    juce::TextButton serviceBtn { "SERVICE" }, learnBtn { "PICKUP LEARN" }, timbreBtn { "TIMBRE LAB" };
+    juce::TextButton effectsBtn { "EFFECTS" }, serviceBtn { "SERVICE" }, learnBtn { "PICKUP LEARN" }, timbreBtn { "TIMBRE LAB" };
     juce::Image woodLeft, woodRight, keyRail;
     int lastOnsets = 0;
     float lampLevel = 0.0f;

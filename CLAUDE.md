@@ -62,7 +62,11 @@ input (mono; stereo summed or L/R) -> gain
  -> TapeMachine: LR4 bands (1-4) with per-band wow/flutter/scrape/drift + static offset (ramping delay, reflected at 0/6 ms),
     onset in a band re-randomises that band -> speed/pitch (grain shifter) -> head bump -> ADAA tanh saturation
     -> compression -> bandwidth (4th-order LP) + pressure pad (onset LP sweep) -> age (level wobble, dropouts) -> hiss/hum/motor/clunk
- -> Reverb (8-line FDN room/plate) -> width (M/S) -> dry/wet (dry delayed by latency) -> volume -> bypass crossfade
+ -> Effects (dsp/Effects.h, each with on/off crossfade): TubeDrive (biased ADAA tanh, sag, level comp) -> ConsoleEq
+    (low boost/atten shelves, 6 kHz, 16 kHz air) -> OptoComp (3:1 soft knee, two-stage release) -> Phaser (4/6 first-order
+    allpasses + feedback, 50/50) -> Tremolo (opto lag) -> Rotary (drive, 800 Hz split, horn/drum Doppler + AM, 2 mics, speed ramps)
+    -> TapeEcho (3 heads 1x/2x/3x, speed inertia = glide, wow/flutter, tone + tanh in the feedback, ping-pong = cross-fed L/R lines)
+ -> Reverb (8-line FDN room/plate, or 2 dispersive springs) -> width (M/S) -> dry/wet (dry delayed by latency) -> volume -> bypass crossfade
 ```
 HQ: events for everything after the STFT are delayed by N (event queue), dry and bypass paths are delayed by N; latency = N is reported via an APVTS listener on `mode` + AsyncUpdater (never a permanent processor timer — see Synthia's pluginval crash). Mode switches fade out (15 ms), reset, fade in.
 
@@ -75,7 +79,7 @@ resources/pickups/*.json     built-in pickup profiles; resources/fonts/*.ttf + O
 src/params/Params.*          ParamSpec, pid::, choice lists (append-only), formatting/parsing, APVTS layout
 src/dsp/Common.h             helpers (DelayLine, Svf, OnePole, Fader, Rng, sinCycle ...)   Biquad.h  RBJ biquads + magnitude
 src/dsp/ParamState.h         audio-thread parameter smoothing (per 32-sample chunk, normalised domain)
-src/dsp/InputStage.h  Analysis.h  PickupComp.h  SpectralCore.h  EnvelopeShape.h  Shifters.h  Ensemble.h  Track.h  Tape.h  Reverb.h
+src/dsp/InputStage.h  Analysis.h  PickupComp.h  SpectralCore.h  EnvelopeShape.h  Shifters.h  Ensemble.h  Track.h  Tape.h  Effects.h  Reverb.h
 src/dsp/SeqLock.h            message thread -> audio thread hand-over of SoundData / PickupProfile (no locks, no allocation)
 src/dsp/Engine.*             the complete signal flow (chunks <= 32 samples), event delay, meters, learn time-domain part
 src/model/SoundData.h        trivially copyable sound profile   SoundProfile.*  JSON, factory list, bank table, user library
@@ -84,11 +88,12 @@ src/model/PresetManager.*    user presets (*.mellonie XML in Documents/Mellonie/
 src/model/TestSignals.h      Karplus-Strong test guitar (render harness + tests)
 src/capture/TimbreCapture.*  offline analysis (YIN, cepstral true envelope, HNR, vibrato, attack/release, beating) + envelope fit
 src/ui/Theme.h LookAndFeel.* Widgets.* (Knob, ToggleSwitch, ParamCombo, Lamp, VuMeter, LevelMeter, TapeWindow, KeysRow, Scope, NameEntry)
-src/ui/Panels.*              FrontPanel, ServiceHatch, PickupLearnPanel, TimbreLabPanel
+src/ui/Panels.*              FrontPanel, EffectsPage (rack of vintage units), ServiceHatch, PickupLearnPanel, TimbreLabPanel
 src/PluginProcessor.*        APVTS, engine, state (custom bank + pickup), latency      src/PluginEditor.*  MainView 1180x700, scaled 75-200 %
 tools/Render.cpp             mellonie-render      tools/Snapshot.cpp  editor -> PNG
 tests/                       CoreTests (params, STFT identity, latency, robustness, state, JSON, onsets/mute, sustain, presets),
-                             LearnCaptureTests (Pickup Learn end-to-end, Timbre Capture on a synthetic instrument)
+                             LearnCaptureTests (Pickup Learn end-to-end, Timbre Capture on a synthetic instrument),
+                             EffectsTests (tube harmonics, echo timing/heads/ping-pong, spring/modulation effects, LL latency with all FX)
 ```
 
 ## Sound profile schema (`"schema": 1`, same for factory and user sounds)
@@ -110,7 +115,7 @@ The envelope is the desired **output** envelope; the engine subtracts the refere
 
 ## Design decisions
 - 2026-11-26: Manufacturer code `Ansc` reused from Synthia (repo was readable); plugin code `Mlni`.
-- Parameters (68) are all automatable; IDs permanent from v0.1.0. Sound-specific values are **relative** knobs (`%`/`x` of the sound: attack, partial focus, dynamic brightness, breath, chiff, ensemble detune / vibrato), so blending two tracks keeps each sound's character. Decay/Release/Legato are absolute (shared held spectrum); Release is scaled by the weighted `releaseMul` of the active tracks.
+- Parameters (105 since v0.2.0) are all automatable; IDs permanent from v0.1.0. Sound-specific values are **relative** knobs (`%`/`x` of the sound: attack, partial focus, dynamic brightness, breath, chiff, ensemble detune / vibrato), so blending two tracks keeps each sound's character. Decay/Release/Legato are absolute (shared held spectrum); Release is scaled by the weighted `releaseMul` of the active tracks.
 - Custom bank sounds and the pickup profile are **state, not parameters** (complete JSON embedded in the project state; presets carry the custom bank but not the pickup profile).
 - Bank choice: 7 factory banks + "Custom" at index 7 (`kCustomBank`). New factory banks must be appended **after** Custom (choice lists are stored by index).
 - Low-Latency mode reports 0 latency. The spectral fill-in lags by N but only adds decayed energy; the tape band delays (1–7 ms) and the ensemble voice 0 (1 ms) are not reported, like a real tape path.
@@ -123,6 +128,7 @@ The envelope is the desired **output** envelope; the engine subtracts the refere
 - Octave layers: LL = time-domain grain shifters (inherent lag ~half the window, layered under the direct sound); HQ/fill = spectral bin remapping (formant-preserving by construction because the target envelope is applied after shifting).
 - Loudness: `mellonie-render --suite --calibrate resources/sounds` rewrites `levelTrim` (run 2–3 times; nonlinear tape stages). Current state: all 14 sounds within ±0.1 dB (LL, chords), HQ within ~1.5 dB of LL. Wet make-up +7 dB puts Mellonie near the dry guitar level.
 - GUI: everything vector-drawn; procedural walnut texture (cached images); fonts Lobster / Bebas Neue / Cutive Mono (OFL). Design size 1180×700, scale 75–200 % stored in the session (`uiScale`), key animation flag `showKeys`.
+- v0.2.0 effects (Andreas' choice): tube drive, console EQ, opto comp, phaser, tremolo, rotary, tape echo with ping-pong, spring reverb. All vintage-style, zero latency, off by default (so the loudness calibration is unaffected). Order fixed (see signal flow). The processor passes the host BPM to the engine (`setTempo`, fallback 120); synced echo time is clamped to 1000 ms (head 1). The echo keeps ringing when switched off (only the send is faded). Rotary speed is a 2-entry choice so it can be a footswitch.
 - No modal loops (plugin builds): name entry is an inline bar, menus use `showMenuAsync`, file chooser `launchAsync`.
 
 ## Rules
@@ -143,6 +149,7 @@ The envelope is the desired **output** envelope; the engine subtracts the refere
 - [x] 8 Timbre Capture
 - [x] 9 Vintage GUI (front, service hatch, Learn, Timbre Lab, preset browser), 35 factory presets
 - [x] 10 Tuning pass (loudness), docs — **v0.1.0**
+- [x] v0.2.0: vintage effects rack + spring reverb + 11 presets (46 total)
 
 **Measured** (cloud Xeon 2.1 GHz, RelWithDebInfo, 48 kHz, block 128): LL one track ≈ 3.7 % of one core, two blended tracks incl. a 6-voice ensemble ≈ 6 %; HQ one track ≈ 3.6 %. Apple Silicon is 2–3× faster per core.
 
@@ -152,4 +159,5 @@ The envelope is the desired **output** envelope; the engine subtracts the refere
 - Mute detection is per band with a broadband rule; very soft mutes or slow fades are not detected (by design — they look like natural decay).
 - Spectral octave layers on the fill use the dominant-component frequency per bin (can sound phasey on dense chords); the LL time-domain shifters warble slightly (grain shifter).
 - Changing Tape Polyphony while playing reconfigures the crossovers instantly (possible click).
+- Effects are tuned on synthetic signals only (same caveat as above): check tube drive amounts, rotary balance, echo levels by ear.
 - Ideas: per-band ("per-key") attack swell, MIDI-learn inside the plugin for Hold, preset tags/favourites, waveform-based "tape end" option, more sounds (Organ, Vibes), A/B compare.

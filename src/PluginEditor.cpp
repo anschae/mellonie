@@ -8,17 +8,18 @@ using theme::kCheekW;
 using theme::kDesignH;
 using theme::kDesignW;
 
-MainView::MainView (MellonieProcessor& p) : front (p), hatch (p), learnPanel (p), timbrePanel (p), proc (p)
+MainView::MainView (MellonieProcessor& p) : front (p), hatch (p), effects (p), learnPanel (p), timbrePanel (p), proc (p)
 {
     addAndMakeVisible (front);
     addChildComponent (hatch);
+    addChildComponent (effects);
     addChildComponent (learnPanel);
     addChildComponent (timbrePanel);
     addAndMakeVisible (tape);
     addAndMakeVisible (keyLamp);
     addAndMakeVisible (vu);
     addAndMakeVisible (keys);
-    for (auto* b : { &prevBtn, &nextBtn, &presetBtn, &saveBtn, &serviceBtn, &learnBtn, &timbreBtn })
+    for (auto* b : { &prevBtn, &nextBtn, &presetBtn, &saveBtn, &effectsBtn, &serviceBtn, &learnBtn, &timbreBtn })
     {
         b->getProperties().set ("dark", true);
         addAndMakeVisible (*b);
@@ -32,6 +33,7 @@ MainView::MainView (MellonieProcessor& p) : front (p), hatch (p), learnPanel (p)
     nextBtn.setTooltip ("Next preset");
     presetBtn.setTooltip ("Preset browser: factory and user presets, save / rename / delete.");
     saveBtn.setTooltip ("Save the current settings as a user preset.");
+    effectsBtn.setTooltip ("Vintage effects rack: tube drive, console EQ, opto compressor, phaser, tremolo, rotary speaker, tape echo, reverb.");
     serviceBtn.setTooltip ("Opens the service hatch: all detailed adjustments.");
     learnBtn.setTooltip ("Pickup Learn: measure your guitar and pickup once (recommended before playing).");
     timbreBtn.setTooltip ("Timbre Lab: create your own tape sounds from audio files you own.");
@@ -49,6 +51,7 @@ MainView::MainView (MellonieProcessor& p) : front (p), hatch (p), learnPanel (p)
                             refreshPresetName();
                         });
     };
+    effectsBtn.onClick = [this] { showPage (page == Page::effects ? Page::front : Page::effects); };
     serviceBtn.onClick = [this] { showPage (page == Page::service ? Page::front : Page::service); };
     learnBtn.onClick = [this] { showPage (page == Page::learn ? Page::front : Page::learn); };
     timbreBtn.onClick = [this] { showPage (page == Page::timbre ? Page::front : Page::timbre); };
@@ -80,6 +83,8 @@ void MainView::showPage (Page p)
     page = p;
     front.setVisible (p == Page::front);
     hatch.setVisible (p == Page::service);
+    effects.setVisible (p == Page::effects);
+    effectsBtn.setToggleState (p == Page::effects, juce::dontSendNotification);
     learnPanel.setVisible (p == Page::learn);
     timbrePanel.setVisible (p == Page::timbre);
     serviceBtn.setToggleState (p == Page::service, juce::dontSendNotification);
@@ -106,9 +111,11 @@ void MainView::resized()
     timbreBtn.setBounds (x0 + w - 18 - 124, 116, 124, 26);
     learnBtn.setBounds (timbreBtn.getX() - 6 - 136, 116, 136, 26);
     serviceBtn.setBounds (learnBtn.getX() - 6 - 110, 116, 110, 26);
+    effectsBtn.setBounds (serviceBtn.getX() - 6 - 110, 116, 110, 26);
     const juce::Rectangle<int> panel (x0, theme::kPanelTop, w, theme::kPanelBottom - theme::kPanelTop);
     front.setBounds (panel);
     hatch.setBounds (panel);
+    effects.setBounds (panel);
     learnPanel.setBounds (panel);
     timbrePanel.setBounds (panel);
     keys.setBounds (x0, theme::kPanelBottom, w, kDesignH - theme::kPanelBottom);
@@ -203,6 +210,8 @@ void MainView::tick()
         refreshSounds();
     if (page == Page::front)
         front.tick();
+    else if (page == Page::effects)
+        effects.tick();
 }
 
 // ---------------------------------------------------------------------------

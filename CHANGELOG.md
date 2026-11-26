@@ -2,6 +2,14 @@
 
 All notable changes to Mellonie are documented here. Versions follow semantic versioning.
 
+## [0.2.0] - 2026-11-26
+
+### Added
+- Vintage effects rack (new EFFECTS page): Tube Drive (warm, asymmetric, anti-aliased), Console EQ (low boost/attenuation, high, air), Opto Compressor, Phaser (4/6 stages), Opto Tremolo (free or tempo-synced), Rotary speaker (horn + drum, Doppler, speed ramps), Tape Echo (three heads, tempo sync, runaway feedback with tape saturation, wobble, ping-pong).
+- Spring reverb as a third reverb type.
+- 11 new factory presets in the category "Vintage FX" (46 in total).
+- Unit tests for the effects (tube harmonics, echo timing, heads, ping-pong, modulation effects, latency with all effects on).
+
 ## [0.1.0] - 2026-11-26
 
 First release.

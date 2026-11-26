@@ -8,11 +8,12 @@ It does this by **transforming the actual guitar audio**. There is no MIDI conve
 - 7 tape banks with three tracks each (A / B / C) plus a **Custom bank**, blended with the **Station** knob
 - **Sustain** like holding a key, **Hold** (freeze) for a footswitch, and **muting the strings releases the sound** like letting go of a key
 - Tape machine with per-"key" wobble (tape polyphony bands), saturation, head bump, hiss, hum, motor noise, key clunk, Speed/Pitch, Age/Wear
-- Ensemble (1–8 voices), octave layers (−1 oct, +1 oct, +5th), vintage room / plate reverb
+- Ensemble (1–8 voices), octave layers (−1 oct, +1 oct, +5th)
+- **Vintage effects rack**: warm tube drive, console EQ, opto compressor, phaser, opto tremolo, rotary speaker, three-head tape echo (with ping-pong and tempo sync), room / plate / spring reverb
 - **Pickup Learn**: measures your guitar + pickup once and removes its colouration
 - **Timbre Capture** (Timbre Lab): build your own tape sounds from recordings you own
 - Low-Latency mode (0 samples) for playing, High-Quality mode (full spectral engine, latency reported to the host) for mixing
-- 35 factory presets, user presets, resizable vintage GUI (75–200 %)
+- 46 factory presets, user presets, resizable vintage GUI (75–200 %)
 
 No samples are included — every sound is a small parametric spectral profile.
 
@@ -90,6 +91,23 @@ The binaries are universal (Apple Silicon + Intel), macOS 11 or newer.
 | **Mode** | *Low Latency* (default, 0 ms) or *High Quality* (latency shown below the switch). |
 | **Input** | Input gain with LED meter (aim for peaks around −12 dB). |
 
+## Effects
+
+Press **EFFECTS** for the effects rack. Every unit has its own power switch and pilot lamp; all of them are zero-latency, so the Low-Latency mode stays at 0 ms. Signal order:
+
+Tape machine → **Tube Drive** → **Console EQ** → **Opto Comp** → **Phaser** → **Tremolo** → **Rotary** → **Tape Echo** → **Reverb**
+
+| Unit | Controls |
+|---|---|
+| **Tube Drive** | Drive (a touch of warmth up to a fat glow; roughly level-compensated), Warmth (even harmonics + soft top end), Output |
+| **Console EQ** | Low boost and low attenuation at 30 / 60 / 100 Hz (use both together for the classic tight, round bass), High (6 kHz), Air (16 kHz) |
+| **Opto Comp** | Peak Reduction, Gain — smooth, program-dependent release |
+| **Phaser** | Rate, Depth, Color (feedback), 4 or 6 stages, Stereo |
+| **Tremolo** | Speed (free or synced to the host tempo), Intensity — soft, optical |
+| **Rotary** | Slow / Fast (with realistic speed-up and slow-down — map a footswitch), Drive, Mic Spread, Mix |
+| **Tape Echo** | Heads (1, 2, 3 and combinations; head 2 / 3 = 2× / 3× the time), Time (free 40–1000 ms or synced), Repeat (above 100 % it runs away, tape saturation keeps it musical), Intensity, Tone, Wobble, **Ping-Pong**. Turning *Time* while playing gives the pitch glide of a real tape echo; switching the echo off lets the repeats die out. |
+| **Reverb** | Room, Plate or **Spring**; Mix, Size, Decay, Damping |
+
 Click a track name in the **tape window** to put any factory or user sound on that track (switches to the Custom bank). **SERVICE** opens the hatch with all detailed adjustments (detection, de-pluck, partial focus, breath, octave layers, ensemble details, every tape and noise setting, reverb details). Every control has a tooltip; double-click a knob to reset it. Right-click the logo for the window size and to switch off the key animation.
 
 ## Low-Latency vs. High-Quality
@@ -112,7 +130,7 @@ Drag & drop WAV / AIFF / FLAC files you own (sustained notes or phrases of any i
 
 ## Presets
 
-35 factory presets in 7 categories (Flutes, Strings, Choirs, Brass, Reeds, Pads & Combos, Worn & Creative). User presets are saved as `*.mellonie` files in `Documents/Mellonie/Presets` (preset menu → *Show Preset Folder*). Presets include the Custom bank sounds but not the pickup profile (that belongs to your guitar, not to the sound).
+46 factory presets in 8 categories (Flutes, Strings, Choirs, Brass, Reeds, Pads & Combos, Worn & Creative, Vintage FX). User presets are saved as `*.mellonie` files in `Documents/Mellonie/Presets` (preset menu → *Show Preset Folder*). Presets include the Custom bank sounds but not the pickup profile (that belongs to your guitar, not to the sound).
 
 ---
 

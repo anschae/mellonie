@@ -8,7 +8,7 @@ cmake_minimum_required(VERSION 3.24)
 # ==============================================================================
 set(ML_PLUGIN_NAME        "Mellonie")
 set(ML_TARGET             "Mellonie")
-set(ML_VERSION            "0.1.0")
+set(ML_VERSION            "0.2.0")
 set(ML_COMPANY_NAME       "anschae")
 set(ML_MANUFACTURER_CODE  "Ansc")   # same as Synthia / IRene / Prog Delay
 set(ML_PLUGIN_CODE        "Mlni")

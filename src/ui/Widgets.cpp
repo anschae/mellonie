@@ -192,7 +192,7 @@ void ToggleSwitch::paintButton (juce::Graphics& g, bool over, bool)
 }
 
 // ---------------------------------------------------------------------------
-ParamCombo::ParamCombo (juce::AudioProcessorValueTreeState& apvts, int paramIndex, juce::String lbl) : label (std::move (lbl))
+ParamCombo::ParamCombo (juce::AudioProcessorValueTreeState& apvts, int paramIndex, juce::String lbl, bool dark) : label (std::move (lbl)), onDark (dark)
 {
     box.addItemList (choicesFor (spec (paramIndex).choices), 1);
     box.setTooltip (juce::String (spec (paramIndex).name) + ": " + spec (paramIndex).tooltip);
@@ -202,7 +202,7 @@ ParamCombo::ParamCombo (juce::AudioProcessorValueTreeState& apvts, int paramInde
 ParamCombo::~ParamCombo() { att.reset(); }
 void ParamCombo::paint (juce::Graphics& g)
 {
-    g.setColour (theme::ink);
+    g.setColour (onDark ? theme::headerText : theme::ink);
     g.setFont (theme::labelFont (14.0f));
     g.drawFittedText (label, 0, 0, getWidth(), 14, juce::Justification::centred, 1, 0.7f);
 }

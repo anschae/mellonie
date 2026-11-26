@@ -81,6 +81,31 @@ const std::vector<FactoryPreset>& factoryPresets()
             { "hiss", 0.2f }, { "humLevel", 0.1f }, { "padSoft", 0.6f } } },
         { "Spectral Freeze Choir", "Worn & Creative", { { "bank", 5 }, { "station", 2 }, { "hold", 1 }, { "octUp", 0.3f },
             { "sharpen", 1.8f }, { "rvMix", 0.5f }, { "rvDecay", 5 } } },
+
+        // ------------------------------------------------------------ vintage effects (v0.2.0)
+        { "Phased Strings", "Vintage FX", { { "bank", 0 }, { "station", 1 }, { "phOn", 1 }, { "phRate", 0.15f }, { "phDepth", 0.8f },
+            { "phFeedback", 0.45f }, { "rvMix", 0.25f } } },
+        { "Echo Flutes", "Vintage FX", { { "bank", 0 }, { "station", 0 }, { "echoOn", 1 }, { "echoHeads", 3 }, { "echoSync", 4 },
+            { "echoRepeat", 0.45f }, { "echoMix", 0.3f }, { "rvMix", 0.2f } } },
+        { "Rotary Choir", "Vintage FX", { { "bank", 1 }, { "station", 0 }, { "rotOn", 1 }, { "rotSpeed", 0 }, { "rotDrive", 0.3f },
+            { "rvMix", 0.2f } } },
+        { "Warm Tube Cello", "Vintage FX", { { "bank", 0 }, { "station", 2 }, { "tubeOn", 1 }, { "tubeDrive", 0.55f }, { "tubeWarmth", 0.7f },
+            { "eqOn", 1 }, { "eqLowBoost", 3 }, { "eqLowAtten", 2 }, { "rvMix", 0.2f } } },
+        { "Ping-Pong Brass", "Vintage FX", { { "bank", 2 }, { "station", 2 }, { "echoOn", 1 }, { "echoPing", 1 }, { "echoSync", 6 },
+            { "echoRepeat", 0.5f }, { "echoMix", 0.3f }, { "rvMix", 0.15f } } },
+        { "Tremolo Lullaby", "Vintage FX", { { "bank", 0 }, { "station", 0 }, { "trOn", 1 }, { "trRate", 4 }, { "trDepth", 0.55f },
+            { "rvType", 2 }, { "rvMix", 0.3f } } },
+        { "Spring Tank Sax", "Vintage FX", { { "bank", 3 }, { "station", 2 }, { "tubeOn", 1 }, { "tubeDrive", 0.4f }, { "rvType", 2 },
+            { "rvMix", 0.35f }, { "rvDecay", 2.2f } } },
+        { "Console Strings", "Vintage FX", { { "bank", 0 }, { "station", 1 }, { "eqOn", 1 }, { "eqLowBoost", 4 }, { "eqLowAtten", 3 },
+            { "eqHigh", 2 }, { "eqAir", 3 }, { "compOn", 1 }, { "compPeak", 0.5f }, { "compGain", 4 }, { "rvMix", 0.2f } } },
+        { "Dub Echo Choir", "Vintage FX", { { "bank", 5 }, { "station", 1 }, { "echoOn", 1 }, { "echoHeads", 6 }, { "echoRepeat", 0.85f },
+            { "echoMix", 0.35f }, { "echoTone", -0.5f }, { "echoWow", 0.5f }, { "rvMix", 0.25f } } },
+        { "Fast Rotary Brass", "Vintage FX", { { "bank", 2 }, { "station", 0 }, { "rotOn", 1 }, { "rotSpeed", 1 }, { "rotDrive", 0.5f },
+            { "rvMix", 0.15f } } },
+        { "Kaleidoscope Wash", "Vintage FX", { { "bank", 7 }, { "station", 0.7f }, { "phOn", 1 }, { "phRate", 0.1f }, { "echoOn", 1 },
+            { "echoPing", 1 }, { "echoSync", 5 }, { "echoRepeat", 0.55f }, { "tubeOn", 1 }, { "tubeDrive", 0.25f }, { "rvMix", 0.4f },
+            { "rvDecay", 3.5f } }, { "flute", "choir_mixed", "violins" } },
     };
     return presets;
 }
