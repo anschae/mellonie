@@ -52,6 +52,8 @@ const juce::StringArray& choicesFor (ChoiceList list)
     static const juce::StringArray noteSync { "Free", "1/16", "1/8T", "1/8", "1/8.", "1/4T", "1/4", "1/4.", "1/2" };
     static const juce::StringArray rotSpeed { "Slow", "Fast" };
     static const juce::StringArray echoHeads { "1", "2", "3", "1+2", "2+3", "1+3", "1+2+3" };
+    static const juce::StringArray fxRoute { "Master", "Mello only", "Amp only" };
+    static const juce::StringArray namSize { "Full", "Lite" };
     switch (list)
     {
         case ChoiceList::mode: return mode;
@@ -66,6 +68,8 @@ const juce::StringArray& choicesFor (ChoiceList list)
         case ChoiceList::noteSync: return noteSync;
         case ChoiceList::rotSpeed: return rotSpeed;
         case ChoiceList::echoHeads: return echoHeads;
+        case ChoiceList::fxRoute: return fxRoute;
+        case ChoiceList::namSize: return namSize;
         case ChoiceList::none: break;
     }
     return empty;
@@ -91,6 +95,7 @@ const char* sectionName (Section s)
         case Section::tremolo:  return "Tremolo";
         case Section::rotary:   return "Rotary";
         case Section::echo:     return "Tape Echo";
+        case Section::amp:      return "Amp Path";
         case Section::count:    break;
     }
     return "";
@@ -118,6 +123,13 @@ juce::String formatValue (int index, float v, int maxLen)
         if (std::abs (f - 0.5f) < 0.02f)
             return juce::String (names[k]) + "/" + names[k + 1];
         return juce::String (names[k]) + "/" + names[k + 1] + " " + juce::String (juce::roundToInt (f * 100.0f)) + "%";
+    }
+    if (index == pid::ampMix)
+    {
+        const int a = juce::roundToInt (v * 100.0f);
+        if (a == 0) return "Mello";
+        if (a == 100) return "Amp";
+        return "M " + juce::String (100 - a) + " / A " + juce::String (a);
     }
     if (index == pid::decay && decayIsInfinite (v))
         return juce::CharPointer_UTF8 ("\xe2\x88\x9e");
@@ -157,6 +169,13 @@ static float parseValue (int index, const juce::String& text)
     auto tx = text.trim();
     if (index == pid::decay && (tx.startsWith (juce::CharPointer_UTF8 ("\xe2\x88\x9e")) || tx.startsWithIgnoreCase ("inf")))
         return s.max;
+    if (index == pid::ampMix)
+    {
+        if (tx.startsWithIgnoreCase ("mello")) return 0.0f;
+        if (tx.startsWithIgnoreCase ("amp")) return 1.0f;
+        if (tx.containsChar ('A'))
+            return juce::jlimit (0.0f, 1.0f, tx.fromLastOccurrenceOf ("A", false, false).retainCharacters ("0123456789.").getFloatValue() * 0.01f);
+    }
     if (index == pid::ensVoices && tx.startsWithIgnoreCase ("sound"))
         return 0.0f;
     if (index == pid::station)

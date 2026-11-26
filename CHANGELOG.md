@@ -2,6 +2,17 @@
 
 All notable changes to Mellonie are documented here. Versions follow semantic versioning.
 
+## [0.3.0] - 2026-11-26
+
+### Added
+- Amp path parallel to the tape sound: three NAM slots in series (NeuralAmpModelerCore v0.6.0: A2 Full / A2 Lite with the A2 fast path, A1, LSTM, combined Full + Lite files) followed by a cabinet IR (zero-latency convolution, low/high cut). Empty or switched-off slots pass the signal through.
+- MELLO / AMP blend knob (front panel and new AMP page); default 100 % Mello.
+- "Effects work on": Master (default), Mello only or Amp only.
+- The display shows the capture type (A2 Full, A2 Lite, A1 WaveNet …); a Full / Lite switch appears only for files that contain both networks.
+- NAM models and the IR are embedded in the project state; internal resampling for project rates other than 48 kHz.
+- `mellonie-render`: `--nam/--nam2/--nam3/--ir/--amp-mix/--lite`.
+- Tests for A2 Full/Lite (combined and separate files), A1/LSTM, resampling, pass-through, alignment in both modes, IR, state round-trip, effects routing.
+
 ## [0.2.0] - 2026-11-26
 
 ### Added

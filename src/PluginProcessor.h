@@ -63,6 +63,15 @@ public:
     void setPickupProfile (const PickupProfile& p);
     void clearPickupProfile();
 
+    // ---- amp path (NAM 1 -> 2 -> 3 -> IR); models and IR are embedded in the state
+    bool loadNamModel (int slot, const juce::File& file);
+    void clearNamModel (int slot);
+    juce::String getNamPath (int slot) const { return namPaths[(size_t) juce::jlimit (0, 2, slot)]; }
+    bool loadIR (const juce::File& file, juce::String& error);
+    void clearIR();
+    juce::String getIRPath() const { return irPath; }
+    std::function<void()> onAmpChanged; // models / IR changed (message thread)
+
     /** Names of the sounds on tracks A/B/C of the current bank. */
     std::array<juce::String, 3> currentTrackNames() const;
     std::array<SoundData, 3> currentTrackSounds() const;
@@ -86,6 +95,10 @@ private:
     int reportedLatency = 0;
     std::array<SoundData, 3> customSounds {};
     PickupProfile pickup;
+    std::array<juce::String, 3> namPaths, namJson;
+    std::array<int, 3> lastNamSize { -1, -1, -1 };
+    juce::String irPath;
+    void applyNamSizes();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MellonieProcessor)
 };

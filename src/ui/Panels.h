@@ -21,7 +21,7 @@ public:
 
 private:
     MellonieProcessor& proc;
-    Knob bank, station, volume, speed, tone, attack, decay, ensemble, age, reverb, input;
+    Knob bank, station, ampMix, volume, speed, tone, attack, decay, ensemble, age, reverb, input;
     ToggleSwitch sustain, hold, mode;
     juce::String latencyText;
 };
@@ -52,6 +52,7 @@ class EffectsPage : public juce::Component
 {
 public:
     explicit EffectsPage (MellonieProcessor& p);
+    std::unique_ptr<ParamCombo> route;
     void paint (juce::Graphics&) override;
     void resized() override;
     void tick();
@@ -71,6 +72,43 @@ private:
     MellonieProcessor& proc;
     std::vector<std::unique_ptr<juce::Component>> owned;
     std::vector<Unit> units;
+};
+
+// ---------------------------------------------------------------------------
+/** Amp path: NAM 1 -> NAM 2 -> NAM 3 -> IR, the Mello/Amp blend and the effects routing. */
+class AmpPage : public juce::Component, public juce::FileDragAndDropTarget
+{
+public:
+    explicit AmpPage (MellonieProcessor& p);
+    ~AmpPage() override;
+    void tick(); // refreshes the displays when a Full / Lite switch moves
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void refresh();
+
+    bool isInterestedInFileDrag (const juce::StringArray& files) override { return ! files.isEmpty(); }
+    void filesDropped (const juce::StringArray& files, int x, int y) override;
+
+private:
+    struct SlotUi
+    {
+        juce::TextButton load { "LOAD..." }, clear { "CLEAR" };
+        std::unique_ptr<ToggleSwitch> on, size;
+        std::unique_ptr<Knob> in, out;
+        juce::Rectangle<int> bounds, screen;
+        juce::String title, line1, line2;
+        bool error = false;
+    };
+    void chooseFile (int slot); // 0..2 NAM, 3 IR
+    int slotAt (juce::Point<int> p) const;
+
+    MellonieProcessor& proc;
+    std::array<SlotUi, 4> slots;
+    std::unique_ptr<Knob> irLow, irHigh, ampIn, ampOut, mix;
+    std::unique_ptr<ParamCombo> route;
+    std::unique_ptr<juce::FileChooser> chooser;
+    juce::String irError;
+    std::array<int, 3> lastSize { -1, -1, -1 };
 };
 
 // ---------------------------------------------------------------------------

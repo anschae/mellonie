@@ -8,13 +8,15 @@ cmake_minimum_required(VERSION 3.24)
 # ==============================================================================
 set(ML_PLUGIN_NAME        "Mellonie")
 set(ML_TARGET             "Mellonie")
-set(ML_VERSION            "0.2.0")
+set(ML_VERSION            "0.3.0")
 set(ML_COMPANY_NAME       "anschae")
 set(ML_MANUFACTURER_CODE  "Ansc")   # same as Synthia / IRene / Prog Delay
 set(ML_PLUGIN_CODE        "Mlni")
 set(ML_BUNDLE_ID          "com.anschae.mellonie")
 set(ML_JUCE_TAG           "8.0.15")  # pinned JUCE release
 set(ML_CATCH2_TAG         "v3.16.1") # pinned Catch2 release
+set(ML_NAMCORE_TAG        "v0.6.0")  # NeuralAmpModelerCore (MIT): plays A1, A2-Full / A2-Lite (fast path), LSTM, containers
+set(ML_EIGEN_VERSION      "3.4.0")   # Eigen (MPL2), header only
 
 # ==============================================================================
 # Platform settings (must be set before project())
@@ -51,6 +53,37 @@ FetchContent_Declare(juce
     GIT_SHALLOW    TRUE
     GIT_PROGRESS   FALSE)
 FetchContent_MakeAvailable(juce)
+
+# NAM core and Eigen are only downloaded (SOURCE_SUBDIR points to a folder that does
+# not exist, so their own CMake projects are not configured). Submodules of NAM core
+# are not fetched; Eigen comes from its release archive.
+FetchContent_Declare(namcore
+    GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
+    GIT_TAG        ${ML_NAMCORE_TAG}
+    GIT_SHALLOW    TRUE
+    GIT_SUBMODULES ""
+    GIT_PROGRESS   FALSE
+    SOURCE_SUBDIR  do-not-configure)
+FetchContent_Declare(eigen
+    URL https://gitlab.com/libeigen/eigen/-/archive/${ML_EIGEN_VERSION}/eigen-${ML_EIGEN_VERSION}.tar.gz
+    SOURCE_SUBDIR do-not-configure)
+FetchContent_MakeAvailable(namcore eigen)
+
+file(GLOB ML_NAM_SOURCES CONFIGURE_DEPENDS ${namcore_SOURCE_DIR}/NAM/*.cpp ${namcore_SOURCE_DIR}/NAM/*/*.cpp)
+# OBJECT library: NAM registers its architectures with static initialisers, which a
+# static library would drop at link time ("No config parser registered ...").
+add_library(MLNamCore OBJECT ${ML_NAM_SOURCES})
+target_include_directories(MLNamCore SYSTEM PUBLIC ${namcore_SOURCE_DIR} ${namcore_SOURCE_DIR}/Dependencies/nlohmann ${eigen_SOURCE_DIR})
+target_compile_definitions(MLNamCore PUBLIC NAM_SAMPLE_FLOAT NAM_ENABLE_A2_FAST)
+if(WIN32)
+    target_compile_definitions(MLNamCore PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+if(MSVC)
+    target_compile_options(MLNamCore PRIVATE /bigobj)
+else()
+    target_compile_options(MLNamCore PRIVATE -O2 -w)
+endif()
+set_target_properties(MLNamCore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 if(ML_BUILD_TESTS)
     FetchContent_Declare(Catch2
@@ -96,8 +129,10 @@ target_compile_definitions(MLShared INTERFACE
     JUCE_DISPLAY_SPLASH_SCREEN=0
     JUCE_REPORT_APP_USAGE=0)
 
+target_sources(MLShared INTERFACE $<TARGET_OBJECTS:MLNamCore>)
 target_link_libraries(MLShared INTERFACE
     MellonieData
+    MLNamCore
     juce::juce_audio_utils
     juce::juce_dsp
     juce::juce_recommended_config_flags
@@ -165,7 +200,8 @@ if(ML_BUILD_TESTS)
                                                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.h)
     target_sources(MellonieTests PRIVATE ${ML_TEST_SOURCES})
     target_link_libraries(MellonieTests PRIVATE MLShared Catch2::Catch2)
-    target_compile_definitions(MellonieTests PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_compile_definitions(MellonieTests PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1
+        ML_NAM_EXAMPLES="${namcore_SOURCE_DIR}/example_models")
 
     add_test(NAME MellonieTests COMMAND MellonieTests)
 endif()

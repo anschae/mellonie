@@ -16,8 +16,8 @@ namespace mellonie
 {
 enum class Kind : uint8_t { F, I, B, C };
 enum class Curve : uint8_t { Lin, Log, Sq };
-enum class Section : uint8_t { global, input, pickup, tone, sustain, octave, ensemble, tape, noises, output, tube, console, phaser, tremolo, rotary, echo, count };
-enum class ChoiceList : uint8_t { none, mode, bank, inputCh, humFilter, sustMode, humFreq, rvType, eqLowFreq, phStages, noteSync, rotSpeed, echoHeads };
+enum class Section : uint8_t { global, input, pickup, tone, sustain, octave, ensemble, tape, noises, output, tube, console, phaser, tremolo, rotary, echo, amp, count };
+enum class ChoiceList : uint8_t { none, mode, bank, inputCh, humFilter, sustMode, humFreq, rvType, eqLowFreq, phStages, noteSync, rotSpeed, echoHeads, fxRoute, namSize };
 
 namespace pid
 {

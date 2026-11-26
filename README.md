@@ -9,6 +9,7 @@ It does this by **transforming the actual guitar audio**. There is no MIDI conve
 - **Sustain** like holding a key, **Hold** (freeze) for a footswitch, and **muting the strings releases the sound** like letting go of a key
 - Tape machine with per-"key" wobble (tape polyphony bands), saturation, head bump, hiss, hum, motor noise, key clunk, Speed/Pitch, Age/Wear
 - Ensemble (1–8 voices), octave layers (−1 oct, +1 oct, +5th)
+- **Amp path** parallel to the tape sound: three NAM slots in series (A1, **A2 Full / A2 Lite**, LSTM …) → cabinet IR, blended with the **Mello / Amp** knob
 - **Vintage effects rack**: warm tube drive, console EQ, opto compressor, phaser, opto tremolo, rotary speaker, three-head tape echo (with ping-pong and tempo sync), room / plate / spring reverb
 - **Pickup Learn**: measures your guitar + pickup once and removes its colouration
 - **Timbre Capture** (Timbre Lab): build your own tape sounds from recordings you own
@@ -91,11 +92,24 @@ The binaries are universal (Apple Silicon + Intel), macOS 11 or newer.
 | **Mode** | *Low Latency* (default, 0 ms) or *High Quality* (latency shown below the switch). |
 | **Input** | Input gain with LED meter (aim for peaks around −12 dB). |
 
+## Amp path (NAM + IR)
+
+Press **AMP**. Your guitar also runs through **NAM 1 → NAM 2 → NAM 3 → Cabinet IR**, in parallel to the tape sound. The **MELLO / AMP** knob (front panel and Amp page) blends them: left = 100 % Mello (default), middle = 50 / 50, right = 100 % amp.
+
+- Load `.nam` captures with **LOAD…** or drag & drop them onto a slot. Every NAM format is played: A2 Full, A2 Lite, A1 (Standard / Lite / Feather / Nano), LSTM and combined files. The display shows the capture type, e.g. **A2 Full** or **A2 Lite**.
+- Some A2 files contain *both* networks; for those a **VERSION** switch (Full / Lite) appears — Lite needs about a quarter of the CPU.
+- Empty or switched-off slots pass the signal through, so you can use e.g. only slot 1 + IR.
+- Per slot: Power, Input (drive), Output. Captures with loudness data are normalised so they sit at about the level of the tape sound.
+- **Cabinet IR**: WAV / AIFF / FLAC (stereo IRs are summed to mono), normalised, zero latency, with Low Cut / High Cut. Global *Amp In* / *Amp Out*.
+- NAM captures run at 48 kHz; at other project rates Mellonie resamples internally (well under 1 ms).
+- Models and IR are **stored inside the project** (and in user presets), so projects work on another computer without the files.
+- **Effects work on**: *Master* (default: Mello + amp), *Mello only* or *Amp only* — on the Amp page or in the title bar of the Effects page.
+
 ## Effects
 
 Press **EFFECTS** for the effects rack. Every unit has its own power switch and pilot lamp; all of them are zero-latency, so the Low-Latency mode stays at 0 ms. Signal order:
 
-Tape machine → **Tube Drive** → **Console EQ** → **Opto Comp** → **Phaser** → **Tremolo** → **Rotary** → **Tape Echo** → **Reverb**
+Tape machine (Mello) / amp path → bus selected with *Effects work on* → **Tube Drive** → **Console EQ** → **Opto Comp** → **Phaser** → **Tremolo** → **Rotary** → **Tape Echo** → **Reverb**
 
 | Unit | Controls |
 |---|---|

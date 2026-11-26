@@ -17,6 +17,8 @@ MellonieProcessor::MellonieProcessor()
     // Latency depends only on the Mode parameter. No polling timer in the processor
     // (on Linux hosts a permanently running timer made pluginval crash, see Synthia).
     apvts.addParameterListener (paramId (pid::mode), this);
+    for (int id : { (int) pid::namSize1, (int) pid::namSize2, (int) pid::namSize3 })
+        apvts.addParameterListener (paramId (id), this);
 
     const auto b = sounds::bankSounds (0);
     for (int t = 0; t < 3; ++t)
@@ -32,6 +34,8 @@ MellonieProcessor::~MellonieProcessor()
 {
     cancelPendingUpdate();
     apvts.removeParameterListener (paramId (pid::mode), this);
+    for (int id : { (int) pid::namSize1, (int) pid::namSize2, (int) pid::namSize3 })
+        apvts.removeParameterListener (paramId (id), this);
 }
 
 void MellonieProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -68,8 +72,67 @@ juce::AudioProcessorParameter* MellonieProcessor::getBypassParameter() const
     return apvts.getParameter (paramId (pid::bypass));
 }
 
+void MellonieProcessor::applyNamSizes()
+{
+    static constexpr int ids[3] = { pid::namSize1, pid::namSize2, pid::namSize3 };
+    for (int k = 0; k < 3; ++k)
+    {
+        const int sz = juce::roundToInt (getParam (ids[k]));
+        if (sz != lastNamSize[(size_t) k])
+        {
+            lastNamSize[(size_t) k] = sz;
+            engine.amp.setSlotLite (k, sz == 1);
+        }
+    }
+}
+
+bool MellonieProcessor::loadNamModel (int slot, const juce::File& file)
+{
+    static constexpr int ids[3] = { pid::namSize1, pid::namSize2, pid::namSize3 };
+    slot = juce::jlimit (0, 2, slot);
+    const auto text = file.loadFileAsString();
+    const bool ok = engine.amp.loadModelFromJson (slot, text, file.getFileNameWithoutExtension(), juce::roundToInt (getParam (ids[slot])) == 1);
+    if (ok)
+    {
+        namPaths[(size_t) slot] = file.getFullPathName();
+        namJson[(size_t) slot] = text;
+    }
+    if (onAmpChanged)
+        onAmpChanged();
+    return ok;
+}
+
+void MellonieProcessor::clearNamModel (int slot)
+{
+    slot = juce::jlimit (0, 2, slot);
+    engine.amp.clearModel (slot);
+    namPaths[(size_t) slot].clear();
+    namJson[(size_t) slot].clear();
+    if (onAmpChanged)
+        onAmpChanged();
+}
+
+bool MellonieProcessor::loadIR (const juce::File& file, juce::String& error)
+{
+    const bool ok = engine.amp.loadIR (file, error);
+    if (ok)
+        irPath = file.getFullPathName();
+    if (onAmpChanged)
+        onAmpChanged();
+    return ok;
+}
+
+void MellonieProcessor::clearIR()
+{
+    engine.amp.clearIR();
+    irPath.clear();
+    if (onAmpChanged)
+        onAmpChanged();
+}
+
 void MellonieProcessor::handleAsyncUpdate()
 {
+    applyNamSizes();
     const double sr = getSampleRate() > 0.0 ? getSampleRate() : 48000.0;
     const int want = dsp::Engine::latencyFor (juce::roundToInt (getParam (pid::mode)), sr);
     if (want != reportedLatency)
@@ -167,6 +230,30 @@ juce::ValueTree MellonieProcessor::captureState (bool includeSession) const
     }
     root.addChild (bank, -1, nullptr);
 
+    // amp path: models and IR are embedded (portable projects / presets)
+    {
+        juce::ValueTree ampTree ("AmpPath");
+        for (int k = 0; k < 3; ++k)
+            if (namJson[(size_t) k].isNotEmpty())
+            {
+                juce::ValueTree m ("Nam");
+                m.setProperty ("slot", k, nullptr);
+                m.setProperty ("path", namPaths[(size_t) k], nullptr);
+                m.setProperty ("name", engine.amp.info (k).name, nullptr);
+                m.setProperty ("json", namJson[(size_t) k], nullptr);
+                ampTree.addChild (m, -1, nullptr);
+            }
+        if (engine.amp.hasIR())
+        {
+            juce::ValueTree ir ("IR");
+            ir.setProperty ("path", irPath, nullptr);
+            ir.setProperty ("name", engine.amp.irName(), nullptr);
+            ir.setProperty ("data", engine.amp.irData().toBase64Encoding(), nullptr);
+            ampTree.addChild (ir, -1, nullptr);
+        }
+        root.addChild (ampTree, -1, nullptr);
+    }
+
     if (includeSession && pickup.valid)
     {
         juce::ValueTree pk ("Pickup");
@@ -228,6 +315,55 @@ void MellonieProcessor::restoreState (const juce::ValueTree& stateIn, bool inclu
                 }
             }
         }
+    }
+    {
+        // amp path: prefer the file on disk (may have been updated), else the embedded copy
+        static constexpr int sizeIds[3] = { pid::namSize1, pid::namSize2, pid::namSize3 };
+        auto ampTree = state.getChildWithName ("AmpPath");
+        std::array<bool, 3> loaded {};
+        for (int i = 0; ampTree.isValid() && i < ampTree.getNumChildren(); ++i)
+        {
+            auto c = ampTree.getChild (i);
+            if (c.hasType ("Nam"))
+            {
+                const int k = (int) c.getProperty ("slot", -1);
+                if (k < 0 || k > 2)
+                    continue;
+                const juce::File f (c.getProperty ("path").toString());
+                const bool lite = juce::roundToInt (getParam (sizeIds[k])) == 1;
+                bool ok = false;
+                if (f.existsAsFile())
+                    ok = loadNamModel (k, f);
+                if (! ok)
+                {
+                    const auto json = c.getProperty ("json").toString();
+                    ok = engine.amp.loadModelFromJson (k, json, c.getProperty ("name").toString(), lite);
+                    if (ok)
+                    {
+                        namPaths[(size_t) k] = c.getProperty ("path").toString();
+                        namJson[(size_t) k] = json;
+                    }
+                }
+                loaded[(size_t) k] = ok;
+            }
+        }
+        for (int k = 0; k < 3; ++k)
+            if (! loaded[(size_t) k] && namJson[(size_t) k].isNotEmpty())
+                clearNamModel (k);
+        auto ir = ampTree.isValid() ? ampTree.getChildWithName ("IR") : juce::ValueTree();
+        if (ir.isValid())
+        {
+            juce::MemoryBlock mb;
+            juce::String err;
+            if (mb.fromBase64Encoding (ir.getProperty ("data").toString()) && engine.amp.loadIRFromData (mb, ir.getProperty ("name").toString(), err))
+                irPath = ir.getProperty ("path").toString();
+        }
+        else if (engine.amp.hasIR())
+            clearIR();
+        lastNamSize.fill (-1);
+        applyNamSizes();
+        if (onAmpChanged)
+            onAmpChanged();
     }
     if (includeSession)
     {

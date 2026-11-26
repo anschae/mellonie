@@ -78,6 +78,7 @@ FrontPanel::FrontPanel (MellonieProcessor& p)
     : proc (p),
       bank (p.apvts, pid::bank, "BANK", Knob::Size::big),
       station (p.apvts, pid::station, "STATION", Knob::Size::big),
+      ampMix (p.apvts, pid::ampMix, "MELLO / AMP", Knob::Size::normal),
       volume (p.apvts, pid::volume, "VOLUME", Knob::Size::normal),
       speed (p.apvts, pid::speed, "SPEED / PITCH", Knob::Size::normal),
       tone (p.apvts, pid::tone, "TONE", Knob::Size::normal),
@@ -95,7 +96,7 @@ FrontPanel::FrontPanel (MellonieProcessor& p)
     bank.setTickLabels ({ "1", "2", "3", "4", "5", "6", "7", "C" });
     station.setTickLabels ({ "A", "", "B", "", "C" });
     hold.setShowLamp (true);
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &bank, &station, &volume, &speed, &tone, &attack, &decay, &ensemble, &age,
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &bank, &station, &ampMix, &volume, &speed, &tone, &attack, &decay, &ensemble, &age,
                                                                        &reverb, &input, &sustain, &hold, &mode, &inputMeter })
         addAndMakeVisible (c);
     inputMeter.setTooltip ("Input level (after the input gain). Aim for peaks around -12 dB.");
@@ -104,13 +105,13 @@ FrontPanel::FrontPanel (MellonieProcessor& p)
 void FrontPanel::resized()
 {
     const int w = getWidth();
-    // row 1: 6 slots
-    const int s1 = w / 6;
-    juce::Component* row1[] = { &bank, &station, &volume, &speed, &tone, &attack };
-    for (int i = 0; i < 6; ++i)
+    // row 1: 7 slots
+    const int s1 = w / 7;
+    juce::Component* row1[] = { &bank, &station, &ampMix, &volume, &speed, &tone, &attack };
+    for (int i = 0; i < 7; ++i)
     {
         const bool big = i < 2;
-        const int kw = big ? 164 : 124, kh = big ? 200 : 150;
+        const int kw = big ? 150 : 124, kh = big ? 200 : 150;
         row1[i]->setBounds (s1 * i + (s1 - kw) / 2, big ? 10 : 40, kw, kh);
     }
     // row 2: 8 slots
@@ -141,9 +142,10 @@ void FrontPanel::paint (juce::Graphics& g)
     g.setColour (juce::Colours::white.withAlpha (0.5f));
     g.drawHorizontalLine ((int) yDiv + 1, 24.0f, r.getWidth() - 24.0f);
     // group captions (engraved)
-    const int s1 = getWidth() / 6;
+    const int s1 = getWidth() / 7;
     engrave (g, "TAPE  SELECTION", { 0, 212, s1 * 2, 14 }, theme::inkSoft, 13.0f);
-    engrave (g, "MACHINE", { s1 * 2, 212, s1 * 4, 14 }, theme::inkSoft, 13.0f);
+    engrave (g, "BLEND", { s1 * 2, 212, s1, 14 }, theme::inkSoft, 13.0f);
+    engrave (g, "MACHINE", { s1 * 3, 212, s1 * 4, 14 }, theme::inkSoft, 13.0f);
     // latency readout under the mode switch
     engrave (g, latencyText, { mode.getX() - 20, mode.getBottom() + 2, mode.getWidth() + 40, 16 }, theme::stripe, 15.0f);
     // screws
@@ -313,10 +315,14 @@ EffectsPage::EffectsPage (MellonieProcessor& p) : proc (p)
         }
         units.push_back (u);
     }
+    route = std::make_unique<ParamCombo> (p.apvts, pid::fxRoute, "", true);
+    addAndMakeVisible (*route);
 }
 
 void EffectsPage::resized()
 {
+    if (route != nullptr)
+        route->setBounds (getWidth() - 160, -20, 150, 46); // combo sits in the title bar
     const int slot = 58, gap = 14, rowH = 138, top = 32;
     std::array<int, 3> rowW {};
     // first pass: widths (to centre each row)
@@ -378,8 +384,10 @@ void EffectsPage::paint (juce::Graphics& g)
     g.fillRect (r.withHeight (26.0f));
     g.setFont (theme::labelFont (19.0f));
     g.setColour (theme::headerText);
-    g.drawText ("EFFECTS  -  TAPE > TUBE > EQ > COMP > PHASER > TREMOLO > ROTARY > ECHO > REVERB", r.withHeight (26.0f).toNearestInt(),
+    g.drawText ("EFFECTS  -  TUBE > EQ > COMP > PHASER > TREMOLO > ROTARY > ECHO > REVERB", r.withHeight (26.0f).toNearestInt(),
                 juce::Justification::centred);
+    g.setFont (theme::labelFont (15.0f));
+    g.drawText ("WORKS ON:", juce::Rectangle<int> (getWidth() - 240, 0, 76, 26), juce::Justification::centredRight);
     for (auto& u : units)
     {
         auto b = u.bounds.toFloat();
@@ -418,6 +426,284 @@ void EffectsPage::paint (juce::Graphics& g)
         drawScrew (g, { b.getX() + 6.0f, b.getBottom() - 6.0f }, 3.0f);
         drawScrew (g, { b.getRight() - 6.0f, b.getBottom() - 6.0f }, 3.0f, 1.3f);
     }
+}
+
+// ===========================================================================
+AmpPage::AmpPage (MellonieProcessor& p) : proc (p)
+{
+    static constexpr int onIds[3] = { pid::namOn1, pid::namOn2, pid::namOn3 };
+    static constexpr int inIds[3] = { pid::namIn1, pid::namIn2, pid::namIn3 };
+    static constexpr int outIds[3] = { pid::namOut1, pid::namOut2, pid::namOut3 };
+    static constexpr int sizeIds[3] = { pid::namSize1, pid::namSize2, pid::namSize3 };
+    for (int k = 0; k < 4; ++k)
+    {
+        auto& s = slots[(size_t) k];
+        s.title = k < 3 ? "NAM " + juce::String (k + 1) : juce::String ("CABINET IR");
+        for (auto* b : { &s.load, &s.clear })
+        {
+            b->getProperties().set ("dark", true);
+            addAndMakeVisible (*b);
+        }
+        s.load.setTooltip (k < 3 ? "Load a NAM capture (.nam). A2 files contain A2-Full and A2-Lite. Or drag & drop it onto the slot."
+                                 : "Load a cabinet impulse response (WAV / AIFF / FLAC). Or drag & drop it onto the slot.");
+        s.clear.setTooltip ("Empty the slot: the signal passes through.");
+        s.load.onClick = [this, k] { chooseFile (k); };
+        s.clear.onClick = [this, k]
+        {
+            if (k < 3) proc.clearNamModel (k);
+            else proc.clearIR();
+            refresh();
+        };
+        if (k < 3)
+        {
+            s.on = std::make_unique<ToggleSwitch> (p.apvts, onIds[k], "POWER", "ON", "OFF", true);
+            s.size = std::make_unique<ToggleSwitch> (p.apvts, sizeIds[k], "VERSION", "LITE", "FULL", true);
+            s.in = std::make_unique<Knob> (p.apvts, inIds[k], "INPUT", Knob::Size::small, true);
+            s.out = std::make_unique<Knob> (p.apvts, outIds[k], "OUTPUT", Knob::Size::small, true);
+            addAndMakeVisible (*s.size);
+            addAndMakeVisible (*s.in);
+            addAndMakeVisible (*s.out);
+        }
+        else
+            s.on = std::make_unique<ToggleSwitch> (p.apvts, pid::irOn, "POWER", "ON", "OFF", true);
+        addAndMakeVisible (*s.on);
+    }
+    irLow = std::make_unique<Knob> (p.apvts, pid::irLowCut, "LOW CUT", Knob::Size::small, true);
+    irHigh = std::make_unique<Knob> (p.apvts, pid::irHighCut, "HIGH CUT", Knob::Size::small, true);
+    ampIn = std::make_unique<Knob> (p.apvts, pid::ampIn, "AMP IN", Knob::Size::small, true);
+    ampOut = std::make_unique<Knob> (p.apvts, pid::ampOut, "AMP OUT", Knob::Size::small, true);
+    mix = std::make_unique<Knob> (p.apvts, pid::ampMix, "MELLO / AMP", Knob::Size::normal, true);
+    route = std::make_unique<ParamCombo> (p.apvts, pid::fxRoute, "EFFECTS WORK ON", true);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { irLow.get(), irHigh.get(), ampIn.get(), ampOut.get(), mix.get(), route.get() })
+        addAndMakeVisible (c);
+    juce::Component::SafePointer<AmpPage> safe (this);
+    proc.onAmpChanged = [safe]
+    {
+        juce::MessageManager::callAsync ([safe]
+        {
+            if (safe != nullptr)
+                safe->refresh();
+        });
+    };
+    refresh();
+}
+
+AmpPage::~AmpPage() { proc.onAmpChanged = nullptr; }
+
+void AmpPage::tick()
+{
+    static constexpr int sizeIds[3] = { pid::namSize1, pid::namSize2, pid::namSize3 };
+    bool changed = false;
+    for (int k = 0; k < 3; ++k)
+    {
+        const int v = juce::roundToInt (proc.getParam (sizeIds[k]));
+        changed = changed || v != lastSize[(size_t) k];
+        lastSize[(size_t) k] = v;
+    }
+    if (changed)
+        refresh();
+}
+
+void AmpPage::refresh()
+{
+    for (int k = 0; k < 3; ++k)
+    {
+        auto& s = slots[(size_t) k];
+        const auto& inf = proc.engine.amp.info (k);
+        s.error = inf.error.isNotEmpty();
+        s.title = "NAM " + juce::String (k + 1);
+        if (inf.loaded)
+        {
+            const bool lite = juce::roundToInt (proc.getParam (k == 0 ? pid::namSize1 : (k == 1 ? pid::namSize2 : pid::namSize3))) == 1;
+            const juce::String type = (inf.slimmable && lite && inf.typeLite.isNotEmpty()) ? inf.typeLite : inf.typeFull;
+            s.line1 = type + (inf.slimmable ? "  (file: Full + Lite)" : "");
+            s.line2 = inf.name.toUpperCase() + "  |  " + juce::String (inf.sampleRate / 1000.0, 1) + " KHZ";
+            if (std::abs (inf.sampleRate - 48000.0) > 1.0)
+                s.line2 << "  |  TRAINED AT " << juce::String (inf.sampleRate / 1000.0, 1) << " KHZ, PLAYED AT 48";
+        }
+        else
+        {
+            s.line1 = s.error ? inf.error : juce::String ("- EMPTY: SIGNAL PASSES THROUGH -");
+            s.line2 = s.error ? juce::String() : juce::String ("DROP A .NAM FILE HERE");
+        }
+        s.clear.setEnabled (inf.loaded);
+        // Full / Lite only does something for combined A2 files (one file with both networks)
+        s.size->setVisible (inf.loaded && inf.slimmable);
+    }
+    auto& ir = slots[3];
+    if (proc.engine.amp.hasIR())
+    {
+        ir.line1 = proc.engine.amp.irName();
+        ir.line2 = "MONO, NORMALISED, ZERO LATENCY";
+        ir.error = false;
+    }
+    else
+    {
+        ir.line1 = irError.isNotEmpty() ? irError : juce::String ("- EMPTY: SIGNAL PASSES THROUGH -");
+        ir.line2 = irError.isNotEmpty() ? juce::String() : juce::String ("DROP A WAV / AIFF / FLAC HERE");
+        ir.error = irError.isNotEmpty();
+    }
+    ir.clear.setEnabled (proc.engine.amp.hasIR());
+    repaint();
+}
+
+void AmpPage::chooseFile (int k)
+{
+    chooser = std::make_unique<juce::FileChooser> (k < 3 ? "Load NAM capture" : "Load cabinet IR",
+                                                   juce::File (k < 3 ? proc.getNamPath (k) : proc.getIRPath()).getParentDirectory(),
+                                                   k < 3 ? "*.nam" : "*.wav;*.aif;*.aiff;*.flac");
+    juce::Component::SafePointer<AmpPage> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, k] (const juce::FileChooser& fc)
+    {
+        if (safe == nullptr || fc.getResults().isEmpty())
+            return;
+        const auto f = fc.getResult();
+        if (k < 3)
+            safe->proc.loadNamModel (k, f);
+        else
+        {
+            safe->irError.clear();
+            if (! safe->proc.loadIR (f, safe->irError))
+                safe->irError = safe->irError.toUpperCase();
+        }
+        safe->refresh();
+    });
+}
+
+int AmpPage::slotAt (juce::Point<int> p) const
+{
+    for (int k = 0; k < 4; ++k)
+        if (slots[(size_t) k].bounds.contains (p))
+            return k;
+    return -1;
+}
+
+void AmpPage::filesDropped (const juce::StringArray& files, int x, int y)
+{
+    const juce::File f (files[0]);
+    int k = slotAt ({ x, y });
+    const bool isNam = f.hasFileExtension ("nam");
+    if (k < 0 || (k == 3 && isNam))
+        k = isNam ? 0 : 3;
+    if (k < 3 && ! isNam)
+        k = 3;
+    if (k < 3)
+        proc.loadNamModel (k, f);
+    else
+    {
+        irError.clear();
+        if (! proc.loadIR (f, irError))
+            irError = irError.toUpperCase();
+    }
+    refresh();
+}
+
+void AmpPage::resized()
+{
+    // four units in a row: NAM 1 -> NAM 2 -> NAM 3 -> IR, then the master row
+    const int top = 34, unitH = 268, gap = 22;
+    const int unitW = (getWidth() - 32 - 3 * gap) / 4;
+    for (int k = 0; k < 4; ++k)
+    {
+        auto& s = slots[(size_t) k];
+        s.bounds = { 16 + k * (unitW + gap), top, unitW, unitH };
+        auto r = s.bounds.reduced (10);
+        r.removeFromTop (30);
+        s.screen = r.removeFromTop (64);
+        r.removeFromTop (8);
+        auto btn = r.removeFromTop (26);
+        s.load.setBounds (btn.removeFromLeft (btn.getWidth() / 2).reduced (2, 0));
+        s.clear.setBounds (btn.reduced (2, 0));
+        r.removeFromTop (8);
+        auto ctl = r;
+        const int cw = ctl.getWidth() / 4;
+        s.on->setBounds (ctl.removeFromLeft (cw).withHeight (96));
+        if (k < 3)
+        {
+            s.size->setBounds (ctl.removeFromLeft (cw).withHeight (96));
+            s.in->setBounds (ctl.removeFromLeft (cw).withHeight (96));
+            s.out->setBounds (ctl.removeFromLeft (cw).withHeight (96));
+        }
+        else
+        {
+            irLow->setBounds (ctl.removeFromLeft (cw).withHeight (96));
+            irHigh->setBounds (ctl.removeFromLeft (cw).withHeight (96));
+        }
+    }
+    const int y = top + unitH + 12;
+    auto row = juce::Rectangle<int> (16, y, getWidth() - 32, getHeight() - y - 8);
+    mix->setBounds (row.getCentreX() - 70, row.getY(), 140, row.getHeight());
+    ampIn->setBounds (row.getX() + 40, row.getY() + 18, 70, 100);
+    ampOut->setBounds (row.getX() + 120, row.getY() + 18, 70, 100);
+    route->setBounds (row.getRight() - 230, row.getY() + 10, 200, 48);
+}
+
+void AmpPage::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1c1a18), 0, 0, juce::Colour (0xff0e0d0c), 0, r.getHeight(), false));
+    g.fillRect (r);
+    g.setColour (theme::ink.withAlpha (0.75f));
+    g.fillRect (r.withHeight (26.0f));
+    g.setFont (theme::labelFont (19.0f));
+    g.setColour (theme::headerText);
+    g.drawText ("AMP PATH  -  GUITAR > NAM 1 > NAM 2 > NAM 3 > CABINET IR   (PARALLEL TO THE TAPE SOUND)", r.withHeight (26.0f).toNearestInt(),
+                juce::Justification::centred);
+    for (int k = 0; k < 4; ++k)
+    {
+        const auto& s = slots[(size_t) k];
+        auto b = s.bounds.toFloat();
+        // amp-head style unit: tolex body, gold-ish name strip
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.fillRoundedRectangle (b.translated (2.0f, 3.0f), 6.0f);
+        const auto body = k < 3 ? juce::Colour (0xff2a2622) : juce::Colour (0xff3a2a1c);
+        g.setGradientFill (juce::ColourGradient (body.brighter (0.12f), b.getX(), b.getY(), body.darker (0.3f), b.getX(), b.getBottom(), false));
+        g.fillRoundedRectangle (b, 6.0f);
+        juce::Random rnd (k + 7);
+        for (int i = 0; i < 900; ++i)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.025f * rnd.nextFloat()));
+            g.fillRect (b.getX() + rnd.nextFloat() * b.getWidth(), b.getY() + rnd.nextFloat() * b.getHeight(), 1.5f, 1.5f);
+        }
+        g.setColour (juce::Colour (0xffb89a5a));
+        g.drawRoundedRectangle (b.reduced (3.0f), 5.0f, 1.0f);
+        g.setFont (theme::labelFont (21.0f));
+        g.setColour (juce::Colour (0xffe3c98a));
+        g.drawText (s.title, b.withHeight (34.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft);
+        // pilot lamp (lit if a model / IR is loaded and switched on)
+        const bool loaded = k < 3 ? proc.engine.amp.info (k).loaded : proc.engine.amp.hasIR();
+        const juce::Point<float> lc (b.getRight() - 20.0f, b.getY() + 17.0f);
+        g.setColour (loaded ? juce::Colour (0xffff5a2a) : juce::Colour (0xff40150c));
+        g.fillEllipse (lc.x - 5.0f, lc.y - 5.0f, 10.0f, 10.0f);
+        if (loaded)
+        {
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0x88ff5a2a), lc.x, lc.y, juce::Colours::transparentBlack, lc.x + 16.0f, lc.y, true));
+            g.fillEllipse (lc.x - 16.0f, lc.y - 16.0f, 32.0f, 32.0f);
+        }
+        // display window
+        auto sc = s.screen.toFloat();
+        g.setColour (juce::Colours::black);
+        g.fillRoundedRectangle (sc, 4.0f);
+        g.setColour (s.error ? juce::Colour (0xffff7a5a) : theme::phosphor);
+        g.setFont (theme::monoFont (15.0f));
+        g.drawFittedText (s.line1, sc.reduced (8.0f, 6.0f).withHeight (28.0f).toNearestInt(), juce::Justification::centredLeft, 2, 0.7f);
+        g.setColour (theme::phosphorDim.brighter (0.5f));
+        g.setFont (theme::monoFont (11.0f));
+        g.drawFittedText (s.line2, sc.reduced (8.0f, 6.0f).withTrimmedTop (32.0f).toNearestInt(), juce::Justification::centredLeft, 2, 0.6f);
+        // signal-flow arrow to the next unit
+        if (k < 3)
+        {
+            const float ax = b.getRight() + 3.0f, ay = b.getCentreY();
+            juce::Path arrow;
+            arrow.addArrow ({ ax, ay, ax + 16.0f, ay }, 3.0f, 10.0f, 8.0f);
+            g.setColour (juce::Colour (0xffb89a5a));
+            g.fillPath (arrow);
+        }
+    }
+    g.setFont (theme::labelFont (14.0f));
+    g.setColour (theme::headerText.withAlpha (0.6f));
+    g.drawFittedText ("Empty or switched-off slots pass the signal through.\nModels and IR are stored in the project.",
+                      juce::Rectangle<int> (getWidth() - 330, getHeight() - 44, 314, 36), juce::Justification::right, 2);
 }
 
 // ===========================================================================

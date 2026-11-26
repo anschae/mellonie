@@ -22,12 +22,13 @@ A VST3 / AU / Standalone **audio effect** that turns a **clean electric guitar**
 Product `Mellonie` · Manufacturer `anschae` · Manufacturer code `Ansc` (shared with Synthia / IRene / Prog Delay, taken from `anschae/synthia/CMakeLists.txt`) · Plugin code `Mlni` · Bundle id `com.anschae.mellonie` · AU type `aufx`.
 
 ## Build & CI
-- JUCE **8.0.15** (pinned, same as Synthia), Catch2 v3.16.1, CMake ≥ 3.24, C++20. FetchContent.
+- JUCE **8.0.15** (pinned, same as Synthia), Catch2 v3.16.1, **NeuralAmpModelerCore v0.6.0** (MIT, fetched without submodules, compiled as OBJECT library `MLNamCore` — NAM registers its architectures with static initialisers, a STATIC library drops them: "No config parser registered"), **Eigen 3.4.0** (gitlab archive; locally `-DFETCHCONTENT_SOURCE_DIR_EIGEN=/usr/include/eigen3` from `libeigen3-dev`, gitlab is blocked in the cloud sandbox), CMake ≥ 3.24, C++20. Defines `NAM_SAMPLE_FLOAT`, `NAM_ENABLE_A2_FAST`. Third-party list: THIRD_PARTY.md.
 - Targets: `Mellonie` (VST3, AU on macOS, Standalone), `MellonieRender` (`mellonie-render` CLI), `MellonieTests` (Catch2), `MellonieSnapshot` (GUI → PNG, `ML_BUILD_TOOLS=ON`).
 - Local build (Linux/macOS):
   ```sh
   cmake -S . -B build-dev -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DML_BUILD_TOOLS=ON \
-        -DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE -DFETCHCONTENT_SOURCE_DIR_CATCH2=/path/to/Catch2
+        -DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE -DFETCHCONTENT_SOURCE_DIR_CATCH2=/path/to/Catch2 \
+        -DFETCHCONTENT_SOURCE_DIR_NAMCORE=/path/to/NeuralAmpModelerCore -DFETCHCONTENT_SOURCE_DIR_EIGEN=/usr/include/eigen3
   cmake --build build-dev --parallel
   ./build-dev/MellonieTests_artefacts/RelWithDebInfo/MellonieTests
   xvfb-run -a build-dev/MellonieSnapshot_artefacts/RelWithDebInfo/MellonieSnapshot /tmp/snap   # front/service/learn/timbre.png
@@ -62,7 +63,10 @@ input (mono; stereo summed or L/R) -> gain
  -> TapeMachine: LR4 bands (1-4) with per-band wow/flutter/scrape/drift + static offset (ramping delay, reflected at 0/6 ms),
     onset in a band re-randomises that band -> speed/pitch (grain shifter) -> head bump -> ADAA tanh saturation
     -> compression -> bandwidth (4th-order LP) + pressure pad (onset LP sweep) -> age (level wobble, dropouts) -> hiss/hum/motor/clunk
- -> Effects (dsp/Effects.h, each with on/off crossfade): TubeDrive (biased ADAA tanh, sag, level comp) -> ConsoleEq
+ -> AmpPath (parallel, from the conditioned input): amp in -> [resample to 48 kHz if needed] NAM 1 -> 2 -> 3 (empty/off = pass)
+    -> [resample back] -> IR (juce Convolution NonUniform 256, mono, normalised) -> low/high cut -> amp out; HQ: delayed to match N
+ -> buses: Mello (tape out) and Amp, blended linearly by ampMix; fxRoute decides which bus gets the effects (0 master, 1 Mello, 2 amp)
+ -> Effects (dsp/Effects.h, each with on/off crossfade; Engine::applyEffects incl. reverb): TubeDrive (biased ADAA tanh, sag, level comp) -> ConsoleEq
     (low boost/atten shelves, 6 kHz, 16 kHz air) -> OptoComp (3:1 soft knee, two-stage release) -> Phaser (4/6 first-order
     allpasses + feedback, 50/50) -> Tremolo (opto lag) -> Rotary (drive, 800 Hz split, horn/drum Doppler + AM, 2 mics, speed ramps)
     -> TapeEcho (3 heads 1x/2x/3x, speed inertia = glide, wow/flutter, tone + tanh in the feedback, ping-pong = cross-fed L/R lines)
@@ -79,6 +83,7 @@ resources/pickups/*.json     built-in pickup profiles; resources/fonts/*.ttf + O
 src/params/Params.*          ParamSpec, pid::, choice lists (append-only), formatting/parsing, APVTS layout
 src/dsp/Common.h             helpers (DelayLine, Svf, OnePole, Fader, Rng, sinCycle ...)   Biquad.h  RBJ biquads + magnitude
 src/dsp/ParamState.h         audio-thread parameter smoothing (per 32-sample chunk, normalised domain)
+src/dsp/AmpPath.*            NAM slots (lock-free model hand-over: pending -> active -> retired, deleted on the message thread), Lagrange stream resampler, IR
 src/dsp/InputStage.h  Analysis.h  PickupComp.h  SpectralCore.h  EnvelopeShape.h  Shifters.h  Ensemble.h  Track.h  Tape.h  Effects.h  Reverb.h
 src/dsp/SeqLock.h            message thread -> audio thread hand-over of SoundData / PickupProfile (no locks, no allocation)
 src/dsp/Engine.*             the complete signal flow (chunks <= 32 samples), event delay, meters, learn time-domain part
@@ -88,11 +93,12 @@ src/model/PresetManager.*    user presets (*.mellonie XML in Documents/Mellonie/
 src/model/TestSignals.h      Karplus-Strong test guitar (render harness + tests)
 src/capture/TimbreCapture.*  offline analysis (YIN, cepstral true envelope, HNR, vibrato, attack/release, beating) + envelope fit
 src/ui/Theme.h LookAndFeel.* Widgets.* (Knob, ToggleSwitch, ParamCombo, Lamp, VuMeter, LevelMeter, TapeWindow, KeysRow, Scope, NameEntry)
-src/ui/Panels.*              FrontPanel, EffectsPage (rack of vintage units), ServiceHatch, PickupLearnPanel, TimbreLabPanel
+src/ui/Panels.*              FrontPanel, AmpPage (NAM 1-3 + IR units), EffectsPage (rack of vintage units), ServiceHatch, PickupLearnPanel, TimbreLabPanel
 src/PluginProcessor.*        APVTS, engine, state (custom bank + pickup), latency      src/PluginEditor.*  MainView 1180x700, scaled 75-200 %
 tools/Render.cpp             mellonie-render      tools/Snapshot.cpp  editor -> PNG
 tests/                       CoreTests (params, STFT identity, latency, robustness, state, JSON, onsets/mute, sustain, presets),
                              LearnCaptureTests (Pickup Learn end-to-end, Timbre Capture on a synthetic instrument),
+                             AmpTests (A2 Full/Lite combined + separate files, A1, LSTM, resampling, pass-through + alignment, IR, state, routing),
                              EffectsTests (tube harmonics, echo timing/heads/ping-pong, spring/modulation effects, LL latency with all FX)
 ```
 
@@ -115,7 +121,7 @@ The envelope is the desired **output** envelope; the engine subtracts the refere
 
 ## Design decisions
 - 2026-11-26: Manufacturer code `Ansc` reused from Synthia (repo was readable); plugin code `Mlni`.
-- Parameters (105 since v0.2.0) are all automatable; IDs permanent from v0.1.0. Sound-specific values are **relative** knobs (`%`/`x` of the sound: attack, partial focus, dynamic brightness, breath, chiff, ensemble detune / vibrato), so blending two tracks keeps each sound's character. Decay/Release/Legato are absolute (shared held spectrum); Release is scaled by the weighted `releaseMul` of the active tracks.
+- Parameters (124 since v0.3.0) are all automatable; IDs permanent from v0.1.0. Sound-specific values are **relative** knobs (`%`/`x` of the sound: attack, partial focus, dynamic brightness, breath, chiff, ensemble detune / vibrato), so blending two tracks keeps each sound's character. Decay/Release/Legato are absolute (shared held spectrum); Release is scaled by the weighted `releaseMul` of the active tracks.
 - Custom bank sounds and the pickup profile are **state, not parameters** (complete JSON embedded in the project state; presets carry the custom bank but not the pickup profile).
 - Bank choice: 7 factory banks + "Custom" at index 7 (`kCustomBank`). New factory banks must be appended **after** Custom (choice lists are stored by index).
 - Low-Latency mode reports 0 latency. The spectral fill-in lags by N but only adds decayed energy; the tape band delays (1–7 ms) and the ensemble voice 0 (1 ms) are not reported, like a real tape path.
@@ -129,6 +135,10 @@ The envelope is the desired **output** envelope; the engine subtracts the refere
 - Loudness: `mellonie-render --suite --calibrate resources/sounds` rewrites `levelTrim` (run 2–3 times; nonlinear tape stages). Current state: all 14 sounds within ±0.1 dB (LL, chords), HQ within ~1.5 dB of LL. Wet make-up +7 dB puts Mellonie near the dry guitar level.
 - GUI: everything vector-drawn; procedural walnut texture (cached images); fonts Lobster / Bebas Neue / Cutive Mono (OFL). Design size 1180×700, scale 75–200 % stored in the session (`uiScale`), key animation flag `showKeys`.
 - v0.2.0 effects (Andreas' choice): tube drive, console EQ, opto comp, phaser, tremolo, rotary, tape echo with ping-pong, spring reverb. All vintage-style, zero latency, off by default (so the loudness calibration is unaffected). Order fixed (see signal flow). The processor passes the host BPM to the engine (`setTempo`, fallback 120); synced echo time is clamped to 1000 ms (head 1). The echo keeps ringing when switched off (only the send is faded). Rotary speed is a 2-entry choice so it can be a footswitch.
+- v0.3.0 amp path (Andreas): NAM 1 -> 2 -> 3 -> IR **in series**, empty slots pass through; must play **A2 Full and A2 Lite** (separate files and combined "SlimmableContainer" files). The display shows the capture type (A2 Full / A2 Lite / A1 … detected from the JSON: A2 = dilations 1,3,7,17,41,101,239…, 8 ch Full, 3 ch Lite). The Full/Lite switch (`namSizeN`) is only shown for combined files; `SetSlimmableSize` is called on the message thread (thread-safe, not RT-safe), via the processor's AsyncUpdater.
+  Blend `ampMix`: linear, 0 = 100 % Mello (default) ... 1 = 100 % amp (assumed; Andreas wrote "0/50" for the right end, read as 0 Mello / 100 amp). Effects routing `fxRoute`: Master (default), Mello only, Amp only.
+  NAM output normalised to -26 dB loudness (NAM plugin uses -18) so the amp sits at the tape sound's level. NAM chain runs at 48 kHz; other host rates use a Lagrange stream resampler (~10-20 samples, not reported in LL; HQ compensates). Models + IR are embedded in the state (JSON text / base64 file), the file path is preferred if it still exists.
+  CPU (cloud Xeon, 48 kHz): Mello + A2 Full ≈ 12 % of a core, + A2 Lite ≈ 6 %, three A2 Full in series ≈ 40 %.
 - No modal loops (plugin builds): name entry is an inline bar, menus use `showMenuAsync`, file chooser `launchAsync`.
 
 ## Rules
@@ -150,6 +160,7 @@ The envelope is the desired **output** envelope; the engine subtracts the refere
 - [x] 9 Vintage GUI (front, service hatch, Learn, Timbre Lab, preset browser), 35 factory presets
 - [x] 10 Tuning pass (loudness), docs — **v0.1.0**
 - [x] v0.2.0: vintage effects rack + spring reverb + 11 presets (46 total)
+- [x] v0.3.0: amp path (3 NAM slots in series + IR), Mello/Amp blend, effects routing
 
 **Measured** (cloud Xeon 2.1 GHz, RelWithDebInfo, 48 kHz, block 128): LL one track ≈ 3.7 % of one core, two blended tracks incl. a 6-voice ensemble ≈ 6 %; HQ one track ≈ 3.6 %. Apple Silicon is 2–3× faster per core.
 

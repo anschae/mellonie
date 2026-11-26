@@ -108,4 +108,23 @@
     X (echoTone, "Echo Tone", F, -1.0f, 1.0f, 0.0f, Lin, "", echo, none, "Darker (-) or brighter (+) repeats.") \
     X (echoWow, "Echo Wobble", F, 0.0f, 1.0f, 0.3f, Lin, "%", echo, none, "Wow and flutter of the echo tape.") \
     X (echoPing, "Echo Ping-Pong", B, 0.0f, 1.0f, 0.0f, Lin, "", echo, none, "Repeats alternate between left and right.") \
+    X (ampMix, "Mello / Amp", F, 0.0f, 1.0f, 0.0f, Lin, "%", amp, none, "Blend between the tape sound (Mello) and the guitar through the amp path (NAM 1 -> 2 -> 3 -> IR): left = 100 % Mello, middle = 50/50, right = 100 % amp.") \
+    X (fxRoute, "Effects On", C, 0.0f, 0.0f, 0.0f, Lin, "", amp, fxRoute, "Where the effects section (tube ... reverb) works: on the master bus (Mello + amp), only on Mello or only on the amp path.") \
+    X (ampIn, "Amp Input", F, -24.0f, 24.0f, 0.0f, Lin, "dB", amp, none, "Level of the guitar into the amp path (into NAM slot 1).") \
+    X (ampOut, "Amp Output", F, -24.0f, 12.0f, 0.0f, Lin, "dB", amp, none, "Output level of the amp path (after the IR).") \
+    X (namOn1, "NAM 1 On", B, 0.0f, 1.0f, 1.0f, Lin, "", amp, none, "Slot 1 active. An empty or inactive slot passes the signal through.") \
+    X (namIn1, "NAM 1 Input", F, -24.0f, 24.0f, 0.0f, Lin, "dB", amp, none, "Input level into the model in slot 1 (how hard you drive it).") \
+    X (namOut1, "NAM 1 Output", F, -24.0f, 24.0f, 0.0f, Lin, "dB", amp, none, "Output level of slot 1 (models with loudness data are normalised first).") \
+    X (namSize1, "NAM 1 Size", C, 0.0f, 0.0f, 0.0f, Lin, "", amp, namSize, "Only for combined A2 files that contain both networks: play Full (best quality) or Lite (much less CPU). Separate A2-Full / A2-Lite files and all other models ignore it.") \
+    X (namOn2, "NAM 2 On", B, 0.0f, 1.0f, 1.0f, Lin, "", amp, none, "Slot 2 active. An empty or inactive slot passes the signal through.") \
+    X (namIn2, "NAM 2 Input", F, -24.0f, 24.0f, 0.0f, Lin, "dB", amp, none, "Input level into the model in slot 2.") \
+    X (namOut2, "NAM 2 Output", F, -24.0f, 24.0f, 0.0f, Lin, "dB", amp, none, "Output level of slot 2.") \
+    X (namSize2, "NAM 2 Size", C, 0.0f, 0.0f, 0.0f, Lin, "", amp, namSize, "Only for combined A2 files that contain both networks: play Full (best quality) or Lite (much less CPU). Separate A2-Full / A2-Lite files and all other models ignore it.") \
+    X (namOn3, "NAM 3 On", B, 0.0f, 1.0f, 1.0f, Lin, "", amp, none, "Slot 3 active. An empty or inactive slot passes the signal through.") \
+    X (namIn3, "NAM 3 Input", F, -24.0f, 24.0f, 0.0f, Lin, "dB", amp, none, "Input level into the model in slot 3.") \
+    X (namOut3, "NAM 3 Output", F, -24.0f, 24.0f, 0.0f, Lin, "dB", amp, none, "Output level of slot 3.") \
+    X (namSize3, "NAM 3 Size", C, 0.0f, 0.0f, 0.0f, Lin, "", amp, namSize, "Only for combined A2 files that contain both networks: play Full (best quality) or Lite (much less CPU). Separate A2-Full / A2-Lite files and all other models ignore it.") \
+    X (irOn, "IR On", B, 0.0f, 1.0f, 1.0f, Lin, "", amp, none, "Cabinet IR active. Without an IR (or when off) the signal passes through.") \
+    X (irLowCut, "IR Low Cut", F, 20.0f, 500.0f, 20.0f, Log, "Hz", amp, none, "High-pass after the IR (20 Hz = off).") \
+    X (irHighCut, "IR High Cut", F, 2000.0f, 20000.0f, 20000.0f, Log, "Hz", amp, none, "Low-pass after the IR (20 kHz = off).") \
 

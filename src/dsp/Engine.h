@@ -16,6 +16,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "dsp/Analysis.h"
+#include "dsp/AmpPath.h"
 #include "dsp/Effects.h"
 #include "dsp/InputStage.h"
 #include "dsp/ParamState.h"
@@ -56,6 +57,8 @@ public:
     void setPickupProfile (const PickupProfile& p) noexcept { profileBox.write (p); }
 
     LearnCapture learn;
+    /** NAM 1 -> 2 -> 3 -> IR (models / IR are loaded on the message thread, see AmpPath). */
+    AmpPath amp;
 
     // ---- audio thread -> UI (relaxed atomics)
     std::atomic<float> inPeak { 0.0f }, vuL { 0.0f }, vuR { 0.0f }, sustainMeter { 0.0f };
@@ -76,6 +79,7 @@ private:
     void updateProfile() noexcept;
     void updateCompensation (bool force) noexcept;
     void switchMode (int m) noexcept;
+    void applyEffects (float* L, float* R, int n) noexcept;
 
     double sr = 48000.0;
     int maxBlock = 512;
@@ -148,7 +152,9 @@ private:
     // scratch (chunk sized)
     std::array<float, kChunk> monoIn {}, cond {}, measure {}, whitened {}, coreIn {}, dryMono {};
     std::array<std::array<float, kChunk>, 3> octBuf {}, specOut {};
-    std::array<float, kChunk> trL {}, trR {}, wetL {}, wetR {}, rvL {}, rvR {};
+    std::array<float, kChunk> trL {}, trR {}, wetL {}, wetR {}, rvL {}, rvR {}, ampBuf {}, fxL {}, fxR {};
+    DelayLine ampDelay;
+    bool ampWasRunning = false;
     float vuAccL = 0, vuAccR = 0;
 };
 } // namespace mellonie::dsp

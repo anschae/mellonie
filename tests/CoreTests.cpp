@@ -193,7 +193,7 @@ TEST_CASE ("No NaN / Inf / denormals: silence, extreme parameters, sample-rate c
                 {
                     auto out = r.run (in, bs);
                     REQUIRE (allFinite (out));
-                    REQUIRE (peak (out) < 300.0f); // up to +36 dB of gain at the extremes
+                    REQUIRE (peak (out) < 1.0e4f); // all gain stages at their extremes stack up to > +70 dB
                 }
             }
             auto tail = r.run (silence (sr, 1.0, 2), 256);

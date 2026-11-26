@@ -52,6 +52,7 @@ void Engine::prepare (double sampleRate, int maxBlockSize)
     for (auto& t : tracks)
         t.prepare (sr, core.numBins());
     tape.prepare (sr);
+    amp.prepare (sr, maxBlock);
     tube.prepare (sr);
     eq.prepare (sr);
     opto.prepare (sr);
@@ -62,6 +63,7 @@ void Engine::prepare (double sampleRate, int maxBlockSize)
     reverb.prepare (sr);
     const int maxLat = SpectralCore::sizeFor (sr) + 8;
     dryDelay.prepare (maxLat);
+    ampDelay.prepare (maxLat);
     rawDelayL.prepare (maxLat);
     rawDelayR.prepare (maxLat);
     bankFade.setup (12.0f, sr);
@@ -104,6 +106,9 @@ void Engine::reset()
         t.reset();
     trackWasActive = {};
     tape.reset();
+    amp.reset();
+    ampDelay.clear();
+    ampWasRunning = false;
     tube.prepare (sr);
     eq.prepare (sr);
     opto.prepare (sr);
@@ -610,48 +615,73 @@ void Engine::processChunk (const float* const* in, int numIn, float* outL, float
     ts.wowMul = wowMul;
     tape.process (wetL.data(), wetR.data(), n, evD, ts);
 
-    // ---- vintage effects
-    float* L = wetL.data();
-    float* R = wetR.data();
-    tube.process (L, R, n, p.on (pid::tubeOn), p.cur (pid::tubeDrive), p.cur (pid::tubeWarmth), p.cur (pid::tubeOut));
-    eq.process (L, R, n, p.on (pid::eqOn), p.choice (pid::eqLowFreq), p.cur (pid::eqLowBoost), p.cur (pid::eqLowAtten), p.cur (pid::eqHigh), p.cur (pid::eqAir));
-    opto.process (L, R, n, p.on (pid::compOn), p.cur (pid::compPeak), p.cur (pid::compGain));
-    phaser.process (L, R, n, p.on (pid::phOn), p.cur (pid::phRate), p.cur (pid::phDepth), p.cur (pid::phFeedback), p.choice (pid::phStages), p.cur (pid::phSpread));
+    // ---- amp path (NAM 1 -> 2 -> 3 -> IR), parallel to the tape sound
+    const float mixA = p.cur (pid::ampMix);
+    const bool ampRuns = mixA > 1.0e-4f || ampWasRunning;
+    ampWasRunning = mixA > 1.0e-4f;
+    if (ampRuns)
     {
-        const double beats = noteSyncBeats (p.choice (pid::trSync));
-        const float rate = beats > 0.0 ? (float) (tempo / 60.0 / beats) : p.cur (pid::trRate);
-        tremolo.process (L, R, n, p.on (pid::trOn), rate, p.cur (pid::trDepth));
-    }
-    rotary.process (L, R, n, p.on (pid::rotOn), p.choice (pid::rotSpeed) == 1, p.cur (pid::rotDrive), p.cur (pid::rotSpread), p.cur (pid::rotMix));
-    {
-        TapeEcho::Settings es;
-        es.on = p.on (pid::echoOn);
-        es.heads = p.choice (pid::echoHeads);
-        const double beats = noteSyncBeats (p.choice (pid::echoSync));
-        es.timeMs = beats > 0.0 ? (float) (beats * 60000.0 / tempo) : p.cur (pid::echoTime);
-        es.repeat = p.cur (pid::echoRepeat);
-        es.mix = p.cur (pid::echoMix);
-        es.tone = p.cur (pid::echoTone);
-        es.wow = p.cur (pid::echoWow);
-        es.pingPong = p.on (pid::echoPing);
-        echo.process (L, R, n, es);
-    }
-
-    // ---- reverb
-    const float rvMix = p.cur (pid::rvMix);
-    if (rvMix > 0.0005f)
-    {
-        Reverb::Settings rs;
-        rs.type = p.choice (pid::rvType);
-        rs.size = p.cur (pid::rvSize);
-        rs.decay = p.cur (pid::rvDecay);
-        rs.damping = p.cur (pid::rvDamp);
-        reverb.process (wetL.data(), wetR.data(), rvL.data(), rvR.data(), n, rs);
-        const float dryG = 1.0f - 0.35f * rvMix, wetG = 1.3f * rvMix;
+        AmpPath::Settings as2;
+        as2.inDb = p.cur (pid::ampIn);
+        as2.outDb = p.cur (pid::ampOut);
+        static constexpr int onIds[3] = { pid::namOn1, pid::namOn2, pid::namOn3 };
+        static constexpr int inIds[3] = { pid::namIn1, pid::namIn2, pid::namIn3 };
+        static constexpr int outIds[3] = { pid::namOut1, pid::namOut2, pid::namOut3 };
+        for (int k = 0; k < 3; ++k)
+            as2.slots[(size_t) k] = { p.on (onIds[k]), p.cur (inIds[k]), p.cur (outIds[k]) };
+        as2.irOn = p.on (pid::irOn);
+        as2.lowCut = p.cur (pid::irLowCut);
+        as2.highCut = p.cur (pid::irHighCut);
+        amp.process (cond.data(), ampBuf.data(), n, as2);
+        // HQ: align with the delayed tape sound
+        const int d = std::max (0, latency - amp.latencySamples());
         for (int i = 0; i < n; ++i)
         {
-            wetL[(size_t) i] = wetL[(size_t) i] * dryG + rvL[(size_t) i] * wetG;
-            wetR[(size_t) i] = wetR[(size_t) i] * dryG + rvR[(size_t) i] * wetG;
+            ampDelay.push (ampBuf[(size_t) i]);
+            ampBuf[(size_t) i] = ampDelay.at (d);
+        }
+    }
+    else
+        std::fill (ampBuf.begin(), ampBuf.begin() + n, 0.0f);
+
+    // ---- buses: Mello (wetL/R) and amp; the effects section works on the chosen bus
+    const int route = p.choice (pid::fxRoute); // 0 master, 1 Mello only, 2 amp only
+    std::array<float, kChunk> gM {}, gA {};
+    for (int i = 0; i < n; ++i)
+    {
+        const float b = p.interp (pid::ampMix, i, n);
+        gM[(size_t) i] = 1.0f - b;
+        gA[(size_t) i] = b;
+    }
+    if (route == 0)
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            const float a = ampBuf[(size_t) i] * gA[(size_t) i];
+            wetL[(size_t) i] = wetL[(size_t) i] * gM[(size_t) i] + a;
+            wetR[(size_t) i] = wetR[(size_t) i] * gM[(size_t) i] + a;
+        }
+        applyEffects (wetL.data(), wetR.data(), n);
+    }
+    else if (route == 1)
+    {
+        applyEffects (wetL.data(), wetR.data(), n);
+        for (int i = 0; i < n; ++i)
+        {
+            const float a = ampBuf[(size_t) i] * gA[(size_t) i];
+            wetL[(size_t) i] = wetL[(size_t) i] * gM[(size_t) i] + a;
+            wetR[(size_t) i] = wetR[(size_t) i] * gM[(size_t) i] + a;
+        }
+    }
+    else
+    {
+        for (int i = 0; i < n; ++i)
+            fxL[(size_t) i] = fxR[(size_t) i] = ampBuf[(size_t) i];
+        applyEffects (fxL.data(), fxR.data(), n);
+        for (int i = 0; i < n; ++i)
+        {
+            wetL[(size_t) i] = wetL[(size_t) i] * gM[(size_t) i] + fxL[(size_t) i] * gA[(size_t) i];
+            wetR[(size_t) i] = wetR[(size_t) i] * gM[(size_t) i] + fxR[(size_t) i] * gA[(size_t) i];
         }
     }
 
@@ -695,5 +725,50 @@ void Engine::processChunk (const float* const* in, int numIn, float* outL, float
     vuAccR = accR / (float) n + (vuAccR - accR / (float) n) * vc;
     vuL.store (std::sqrt (vuAccL), std::memory_order_relaxed);
     vuR.store (std::sqrt (vuAccR), std::memory_order_relaxed);
+}
+
+// ---------------------------------------------------------------------------
+void Engine::applyEffects (float* L, float* R, int n) noexcept
+{
+    const auto& p = params;
+    tube.process (L, R, n, p.on (pid::tubeOn), p.cur (pid::tubeDrive), p.cur (pid::tubeWarmth), p.cur (pid::tubeOut));
+    eq.process (L, R, n, p.on (pid::eqOn), p.choice (pid::eqLowFreq), p.cur (pid::eqLowBoost), p.cur (pid::eqLowAtten), p.cur (pid::eqHigh), p.cur (pid::eqAir));
+    opto.process (L, R, n, p.on (pid::compOn), p.cur (pid::compPeak), p.cur (pid::compGain));
+    phaser.process (L, R, n, p.on (pid::phOn), p.cur (pid::phRate), p.cur (pid::phDepth), p.cur (pid::phFeedback), p.choice (pid::phStages), p.cur (pid::phSpread));
+    {
+        const double beats = noteSyncBeats (p.choice (pid::trSync));
+        const float rate = beats > 0.0 ? (float) (tempo / 60.0 / beats) : p.cur (pid::trRate);
+        tremolo.process (L, R, n, p.on (pid::trOn), rate, p.cur (pid::trDepth));
+    }
+    rotary.process (L, R, n, p.on (pid::rotOn), p.choice (pid::rotSpeed) == 1, p.cur (pid::rotDrive), p.cur (pid::rotSpread), p.cur (pid::rotMix));
+    {
+        TapeEcho::Settings es;
+        es.on = p.on (pid::echoOn);
+        es.heads = p.choice (pid::echoHeads);
+        const double beats = noteSyncBeats (p.choice (pid::echoSync));
+        es.timeMs = beats > 0.0 ? (float) (beats * 60000.0 / tempo) : p.cur (pid::echoTime);
+        es.repeat = p.cur (pid::echoRepeat);
+        es.mix = p.cur (pid::echoMix);
+        es.tone = p.cur (pid::echoTone);
+        es.wow = p.cur (pid::echoWow);
+        es.pingPong = p.on (pid::echoPing);
+        echo.process (L, R, n, es);
+    }
+    const float rvMix = p.cur (pid::rvMix);
+    if (rvMix > 0.0005f)
+    {
+        Reverb::Settings rs;
+        rs.type = p.choice (pid::rvType);
+        rs.size = p.cur (pid::rvSize);
+        rs.decay = p.cur (pid::rvDecay);
+        rs.damping = p.cur (pid::rvDamp);
+        reverb.process (L, R, rvL.data(), rvR.data(), n, rs);
+        const float dryG = 1.0f - 0.35f * rvMix, wetG = 1.3f * rvMix;
+        for (int i = 0; i < n; ++i)
+        {
+            L[i] = L[i] * dryG + rvL[(size_t) i] * wetG;
+            R[i] = R[i] * dryG + rvR[(size_t) i] * wetG;
+        }
+    }
 }
 } // namespace mellonie::dsp

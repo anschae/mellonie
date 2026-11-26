@@ -9,6 +9,7 @@
 //   mellonie-render --presets [--out renders/presets]
 //       Renders the chords signal through every factory preset and reports the levels.
 //   mellonie-render input.wav preset.mellonie|factory:<Name>|init output.wav [--mode ll|hq] [--block 256] [--tail 4]
+//       [--nam model.nam] [--nam2 ..] [--nam3 ..] [--ir cab.wav] [--amp-mix 0..1] [--lite]   (amp path)
 //   mellonie-render --list
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -115,7 +116,10 @@ int main (int argc, char* argv[])
         args.add (argv[i]);
 
     juce::StringArray positional;
-    juce::String outDir = "renders", modeArg = "both", calibrate;
+    juce::String outDir = "renders", modeArg = "both", calibrate, irArg;
+    std::array<juce::String, 3> namArgs;
+    float ampMixArg = -1.0f;
+    bool lite = false;
     int block = 256;
     double tail = 3.0;
     bool suite = false, presetsMode = false, list = false, verbose = false;
@@ -130,6 +134,12 @@ int main (int argc, char* argv[])
         else if (args[i] == "--presets") presetsMode = true;
         else if (args[i] == "--list") list = true;
         else if (args[i] == "-v") verbose = true;
+        else if (args[i] == "--nam" && i + 1 < args.size()) namArgs[0] = args[++i];
+        else if (args[i] == "--nam2" && i + 1 < args.size()) namArgs[1] = args[++i];
+        else if (args[i] == "--nam3" && i + 1 < args.size()) namArgs[2] = args[++i];
+        else if (args[i] == "--ir" && i + 1 < args.size()) irArg = args[++i];
+        else if (args[i] == "--amp-mix" && i + 1 < args.size()) ampMixArg = args[++i].getFloatValue();
+        else if (args[i] == "--lite") lite = true;
         else positional.add (args[i]);
     }
     const auto cwd = juce::File::getCurrentWorkingDirectory();
@@ -292,6 +302,28 @@ int main (int argc, char* argv[])
         }
         proc.restoreState (st, false);
     }
+    for (int k = 0; k < 3; ++k)
+        if (namArgs[(size_t) k].isNotEmpty())
+        {
+            static constexpr int sizeIds[3] = { pid::namSize1, pid::namSize2, pid::namSize3 };
+            proc.setParam (sizeIds[k], lite ? 1.0f : 0.0f);
+            if (! proc.loadNamModel (k, cwd.getChildFile (namArgs[(size_t) k])))
+            {
+                std::fprintf (stderr, "cannot load NAM model: %s\n", proc.engine.amp.info (k).error.toRawUTF8());
+                return 5;
+            }
+        }
+    if (irArg.isNotEmpty())
+    {
+        juce::String err;
+        if (! proc.loadIR (cwd.getChildFile (irArg), err))
+        {
+            std::fprintf (stderr, "cannot load IR: %s\n", err.toRawUTF8());
+            return 5;
+        }
+    }
+    if (ampMixArg >= 0.0f)
+        proc.setParam (pid::ampMix, juce::jlimit (0.0f, 1.0f, ampMixArg));
     if (modeArg == "hq") proc.setParam (pid::mode, 1.0f);
     if (modeArg == "ll") proc.setParam (pid::mode, 0.0f);
     proc.prepareToPlay (fsr, block);

@@ -28,8 +28,13 @@ int main (int argc, char* argv[])
     ed->setSize ((int) (mellonie::theme::kDesignW * scale), (int) (mellonie::theme::kDesignH * scale));
     auto& v = ed->getView();
     const std::pair<mellonie::MainView::Page, const char*> pages[] = {
-        { mellonie::MainView::Page::front, "front" }, { mellonie::MainView::Page::effects, "effects" }, { mellonie::MainView::Page::service, "service" },
+        { mellonie::MainView::Page::front, "front" }, { mellonie::MainView::Page::amp, "amp" }, { mellonie::MainView::Page::effects, "effects" }, { mellonie::MainView::Page::service, "service" },
         { mellonie::MainView::Page::learn, "learn" }, { mellonie::MainView::Page::timbre, "timbre" } };
+    if (argc > 3)
+        proc.loadNamModel (0, juce::File (argv[3])); // optional: .nam files for slots 1 and 2
+    if (argc > 4)
+        proc.loadNamModel (1, juce::File (argv[4]));
+    proc.setParam (mellonie::pid::ampMix, 0.3f);
     proc.setParam (mellonie::pid::tubeOn, 1.0f);
     proc.setParam (mellonie::pid::echoOn, 1.0f);
     for (auto& [pg, name] : pages)

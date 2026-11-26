@@ -8,18 +8,19 @@ using theme::kCheekW;
 using theme::kDesignH;
 using theme::kDesignW;
 
-MainView::MainView (MellonieProcessor& p) : front (p), hatch (p), effects (p), learnPanel (p), timbrePanel (p), proc (p)
+MainView::MainView (MellonieProcessor& p) : front (p), hatch (p), effects (p), ampPage (p), learnPanel (p), timbrePanel (p), proc (p)
 {
     addAndMakeVisible (front);
     addChildComponent (hatch);
     addChildComponent (effects);
+    addChildComponent (ampPage);
     addChildComponent (learnPanel);
     addChildComponent (timbrePanel);
     addAndMakeVisible (tape);
     addAndMakeVisible (keyLamp);
     addAndMakeVisible (vu);
     addAndMakeVisible (keys);
-    for (auto* b : { &prevBtn, &nextBtn, &presetBtn, &saveBtn, &effectsBtn, &serviceBtn, &learnBtn, &timbreBtn })
+    for (auto* b : { &prevBtn, &nextBtn, &presetBtn, &saveBtn, &ampBtn, &effectsBtn, &serviceBtn, &learnBtn, &timbreBtn })
     {
         b->getProperties().set ("dark", true);
         addAndMakeVisible (*b);
@@ -33,6 +34,7 @@ MainView::MainView (MellonieProcessor& p) : front (p), hatch (p), effects (p), l
     nextBtn.setTooltip ("Next preset");
     presetBtn.setTooltip ("Preset browser: factory and user presets, save / rename / delete.");
     saveBtn.setTooltip ("Save the current settings as a user preset.");
+    ampBtn.setTooltip ("Amp path parallel to the tape sound: three NAM slots in series and a cabinet IR, blended with MELLO / AMP.");
     effectsBtn.setTooltip ("Vintage effects rack: tube drive, console EQ, opto compressor, phaser, tremolo, rotary speaker, tape echo, reverb.");
     serviceBtn.setTooltip ("Opens the service hatch: all detailed adjustments.");
     learnBtn.setTooltip ("Pickup Learn: measure your guitar and pickup once (recommended before playing).");
@@ -51,6 +53,7 @@ MainView::MainView (MellonieProcessor& p) : front (p), hatch (p), effects (p), l
                             refreshPresetName();
                         });
     };
+    ampBtn.onClick = [this] { showPage (page == Page::amp ? Page::front : Page::amp); };
     effectsBtn.onClick = [this] { showPage (page == Page::effects ? Page::front : Page::effects); };
     serviceBtn.onClick = [this] { showPage (page == Page::service ? Page::front : Page::service); };
     learnBtn.onClick = [this] { showPage (page == Page::learn ? Page::front : Page::learn); };
@@ -84,6 +87,10 @@ void MainView::showPage (Page p)
     front.setVisible (p == Page::front);
     hatch.setVisible (p == Page::service);
     effects.setVisible (p == Page::effects);
+    ampPage.setVisible (p == Page::amp);
+    ampBtn.setToggleState (p == Page::amp, juce::dontSendNotification);
+    if (p == Page::amp)
+        ampPage.refresh();
     effectsBtn.setToggleState (p == Page::effects, juce::dontSendNotification);
     learnPanel.setVisible (p == Page::learn);
     timbrePanel.setVisible (p == Page::timbre);
@@ -111,11 +118,13 @@ void MainView::resized()
     timbreBtn.setBounds (x0 + w - 18 - 124, 116, 124, 26);
     learnBtn.setBounds (timbreBtn.getX() - 6 - 136, 116, 136, 26);
     serviceBtn.setBounds (learnBtn.getX() - 6 - 110, 116, 110, 26);
-    effectsBtn.setBounds (serviceBtn.getX() - 6 - 110, 116, 110, 26);
+    effectsBtn.setBounds (serviceBtn.getX() - 6 - 100, 116, 100, 26);
+    ampBtn.setBounds (effectsBtn.getX() - 6 - 80, 116, 80, 26);
     const juce::Rectangle<int> panel (x0, theme::kPanelTop, w, theme::kPanelBottom - theme::kPanelTop);
     front.setBounds (panel);
     hatch.setBounds (panel);
     effects.setBounds (panel);
+    ampPage.setBounds (panel);
     learnPanel.setBounds (panel);
     timbrePanel.setBounds (panel);
     keys.setBounds (x0, theme::kPanelBottom, w, kDesignH - theme::kPanelBottom);
@@ -212,6 +221,8 @@ void MainView::tick()
         front.tick();
     else if (page == Page::effects)
         effects.tick();
+    else if (page == Page::amp)
+        ampPage.tick();
 }
 
 // ---------------------------------------------------------------------------
@@ -400,5 +411,9 @@ void MellonieEditor::resized()
     view.setTransform (juce::AffineTransform::scale (s));
 }
 
-void MellonieEditor::timerCallback() { view.tick(); }
+void MellonieEditor::timerCallback()
+{
+    proc.engine.amp.collectGarbage(); // frees NAM models the audio thread has retired
+    view.tick();
+}
 } // namespace mellonie

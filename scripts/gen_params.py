@@ -149,6 +149,27 @@ F('echoTone','Echo Tone', -1, 1, 0, 'Lin', '', 'echo', 'Darker (-) or brighter (
 F('echoWow', 'Echo Wobble', 0, 1, 0.3, 'Lin', '%', 'echo', 'Wow and flutter of the echo tape.')
 B('echoPing','Echo Ping-Pong', 0, 'echo', 'Repeats alternate between left and right.')
 
+# ---------------------------------------------------------------- v0.3.0: amp path (NAM x3 in series -> IR), parallel to Mellonie
+F('ampMix',  'Mello / Amp', 0, 1, 0, 'Lin', '%', 'amp', 'Blend between the tape sound (Mello) and the guitar through the amp path (NAM 1 -> 2 -> 3 -> IR): left = 100 % Mello, middle = 50/50, right = 100 % amp.')
+C('fxRoute', 'Effects On', 'fxRoute', 0, 'amp', 'Where the effects section (tube ... reverb) works: on the master bus (Mello + amp), only on Mello or only on the amp path.')
+F('ampIn',   'Amp Input', -24, 24, 0, 'Lin', 'dB', 'amp', 'Level of the guitar into the amp path (into NAM slot 1).')
+F('ampOut',  'Amp Output', -24, 12, 0, 'Lin', 'dB', 'amp', 'Output level of the amp path (after the IR).')
+B('namOn1',  'NAM 1 On', 1, 'amp', 'Slot 1 active. An empty or inactive slot passes the signal through.')
+F('namIn1',  'NAM 1 Input', -24, 24, 0, 'Lin', 'dB', 'amp', 'Input level into the model in slot 1 (how hard you drive it).')
+F('namOut1', 'NAM 1 Output', -24, 24, 0, 'Lin', 'dB', 'amp', 'Output level of slot 1 (models with loudness data are normalised first).')
+C('namSize1','NAM 1 Size', 'namSize', 0, 'amp', 'Only for combined A2 files that contain both networks: play Full (best quality) or Lite (much less CPU). Separate A2-Full / A2-Lite files and all other models ignore it.')
+B('namOn2',  'NAM 2 On', 1, 'amp', 'Slot 2 active. An empty or inactive slot passes the signal through.')
+F('namIn2',  'NAM 2 Input', -24, 24, 0, 'Lin', 'dB', 'amp', 'Input level into the model in slot 2.')
+F('namOut2', 'NAM 2 Output', -24, 24, 0, 'Lin', 'dB', 'amp', 'Output level of slot 2.')
+C('namSize2','NAM 2 Size', 'namSize', 0, 'amp', 'Only for combined A2 files that contain both networks: play Full (best quality) or Lite (much less CPU). Separate A2-Full / A2-Lite files and all other models ignore it.')
+B('namOn3',  'NAM 3 On', 1, 'amp', 'Slot 3 active. An empty or inactive slot passes the signal through.')
+F('namIn3',  'NAM 3 Input', -24, 24, 0, 'Lin', 'dB', 'amp', 'Input level into the model in slot 3.')
+F('namOut3', 'NAM 3 Output', -24, 24, 0, 'Lin', 'dB', 'amp', 'Output level of slot 3.')
+C('namSize3','NAM 3 Size', 'namSize', 0, 'amp', 'Only for combined A2 files that contain both networks: play Full (best quality) or Lite (much less CPU). Separate A2-Full / A2-Lite files and all other models ignore it.')
+B('irOn',    'IR On', 1, 'amp', 'Cabinet IR active. Without an IR (or when off) the signal passes through.')
+F('irLowCut','IR Low Cut', 20, 500, 20, 'Log', 'Hz', 'amp', 'High-pass after the IR (20 Hz = off).')
+F('irHighCut','IR High Cut', 2000, 20000, 20000, 'Log', 'Hz', 'amp', 'Low-pass after the IR (20 kHz = off).')
+
 def esc(s): return s.replace('\\', '\\\\').replace('"', '\\"')
 ids = [p[0] for p in P]
 assert len(ids) == len(set(ids)), 'duplicate id'
