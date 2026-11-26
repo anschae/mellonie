@@ -1,0 +1,849 @@
+#include "ui/Panels.h"
+#include "model/SoundProfile.h"
+#include "dsp/EnvelopeShape.h"
+#include "dsp/PickupComp.h"
+
+namespace mellonie
+{
+namespace
+{
+void styleDark (juce::TextButton& b) { b.getProperties().set ("dark", true); }
+
+void drawPanelPlate (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    g.setGradientFill (juce::ColourGradient (c.brighter (0.05f), r.getX(), r.getY(), c.darker (0.06f), r.getX(), r.getBottom(), false));
+    g.fillRect (r);
+    // faint horizontal brushing
+    juce::Random rnd (99);
+    for (int y = (int) r.getY(); y < (int) r.getBottom(); y += 2)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.012f + 0.012f * rnd.nextFloat()));
+        g.drawHorizontalLine (y, r.getX(), r.getRight());
+    }
+}
+
+void engrave (juce::Graphics& g, const juce::String& text, juce::Rectangle<int> r, juce::Colour ink, float size = 15.0f,
+              juce::Justification j = juce::Justification::centred)
+{
+    g.setFont (theme::labelFont (size));
+    g.setColour (juce::Colours::white.withAlpha (0.35f));
+    g.drawText (text, r.translated (0, 1), j);
+    g.setColour (ink);
+    g.drawText (text, r, j);
+}
+
+std::vector<float> gridHz (int n = 120)
+{
+    std::vector<float> v;
+    for (int i = 0; i < n; ++i)
+        v.push_back (30.0f * std::pow (16000.0f / 30.0f, (float) i / (float) (n - 1)));
+    return v;
+}
+
+/** Output envelope of a sound (cascade response + reference tilt), for the displays. */
+std::vector<float> soundEnvelopeDb (const SoundData& s, const std::vector<float>& hz)
+{
+    dsp::EnvelopeShape sh;
+    sh.prepare (48000.0);
+    sh.build (s, 0.0f, 0.0f);
+    std::vector<float> db;
+    float mx = -1.0e9f;
+    for (float f : hz)
+    {
+        db.push_back (sh.responseDb (f) + dsp::PickupComp::refDb (f));
+        mx = std::max (mx, db.back());
+    }
+    for (auto& d : db)
+        d -= mx;
+    return db;
+}
+
+void setupTweak (juce::Slider& s, double lo, double hi, double def, double step, const juce::String& suffix, const juce::String& tip)
+{
+    s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    s.setRotaryParameters (juce::MathConstants<float>::pi * 1.2f, juce::MathConstants<float>::pi * 2.8f, true);
+    s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 16);
+    s.setColour (juce::Slider::textBoxTextColourId, theme::phosphor);
+    s.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    s.setRange (lo, hi, step);
+    s.setValue (def, juce::dontSendNotification);
+    s.setDoubleClickReturnValue (true, def);
+    s.setTextValueSuffix (suffix);
+    s.setTooltip (tip);
+}
+} // namespace
+
+// ===========================================================================
+FrontPanel::FrontPanel (MellonieProcessor& p)
+    : proc (p),
+      bank (p.apvts, pid::bank, "BANK", Knob::Size::big),
+      station (p.apvts, pid::station, "STATION", Knob::Size::big),
+      volume (p.apvts, pid::volume, "VOLUME", Knob::Size::normal),
+      speed (p.apvts, pid::speed, "SPEED / PITCH", Knob::Size::normal),
+      tone (p.apvts, pid::tone, "TONE", Knob::Size::normal),
+      attack (p.apvts, pid::attack, "ATTACK", Knob::Size::normal),
+      decay (p.apvts, pid::decay, "DECAY", Knob::Size::normal),
+      ensemble (p.apvts, pid::ensAmt, "ENSEMBLE", Knob::Size::normal),
+      age (p.apvts, pid::age, "AGE / WEAR", Knob::Size::normal),
+      reverb (p.apvts, pid::rvMix, "REVERB", Knob::Size::normal),
+      input (p.apvts, pid::inGain, "INPUT", Knob::Size::normal),
+      sustain (p.apvts, pid::sustMode, "SUSTAIN", "SUSTAIN", "NATURAL"),
+      hold (p.apvts, pid::hold, "HOLD", "ON", "OFF"),
+      mode (p.apvts, pid::mode, "MODE", "HIGH QUALITY", "LOW LATENCY")
+{
+    bank.setChickenHead();
+    bank.setTickLabels ({ "1", "2", "3", "4", "5", "6", "7", "C" });
+    station.setTickLabels ({ "A", "", "B", "", "C" });
+    hold.setShowLamp (true);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &bank, &station, &volume, &speed, &tone, &attack, &decay, &ensemble, &age,
+                                                                       &reverb, &input, &sustain, &hold, &mode, &inputMeter })
+        addAndMakeVisible (c);
+    inputMeter.setTooltip ("Input level (after the input gain). Aim for peaks around -12 dB.");
+}
+
+void FrontPanel::resized()
+{
+    const int w = getWidth();
+    // row 1: 6 slots
+    const int s1 = w / 6;
+    juce::Component* row1[] = { &bank, &station, &volume, &speed, &tone, &attack };
+    for (int i = 0; i < 6; ++i)
+    {
+        const bool big = i < 2;
+        const int kw = big ? 164 : 124, kh = big ? 200 : 150;
+        row1[i]->setBounds (s1 * i + (s1 - kw) / 2, big ? 10 : 40, kw, kh);
+    }
+    // row 2: 8 slots
+    const int s2 = w / 8, y2 = 240;
+    juce::Component* row2[] = { &sustain, &decay, &hold, &ensemble, &age, &reverb, &mode, &input };
+    for (int i = 0; i < 8; ++i)
+    {
+        const bool sw = row2[i] == &sustain || row2[i] == &hold || row2[i] == &mode;
+        const int kw = sw ? 112 : 124, kh = sw ? 132 : 150;
+        row2[i]->setBounds (s2 * i + (s2 - kw) / 2, sw ? y2 + 14 : y2 + 4, kw, kh);
+    }
+    inputMeter.setBounds (input.getX() + 14, input.getBottom() + 4, input.getWidth() - 28, 9);
+}
+
+void FrontPanel::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    drawPanelPlate (g, r, theme::cream);
+    // top accent stripes
+    g.setColour (theme::stripe);
+    g.fillRect (r.withHeight (4.0f));
+    g.setColour (theme::ink.withAlpha (0.6f));
+    g.fillRect (r.withHeight (1.0f).translated (0.0f, 6.0f));
+    // row divider
+    const float yDiv = 228.0f;
+    g.setColour (theme::inkSoft.withAlpha (0.45f));
+    g.drawHorizontalLine ((int) yDiv, 24.0f, r.getWidth() - 24.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.5f));
+    g.drawHorizontalLine ((int) yDiv + 1, 24.0f, r.getWidth() - 24.0f);
+    // group captions (engraved)
+    const int s1 = getWidth() / 6;
+    engrave (g, "TAPE  SELECTION", { 0, 212, s1 * 2, 14 }, theme::inkSoft, 13.0f);
+    engrave (g, "MACHINE", { s1 * 2, 212, s1 * 4, 14 }, theme::inkSoft, 13.0f);
+    // latency readout under the mode switch
+    engrave (g, latencyText, { mode.getX() - 20, mode.getBottom() + 2, mode.getWidth() + 40, 16 }, theme::stripe, 15.0f);
+    // screws
+    for (auto pt : { juce::Point<float> (12, 14), juce::Point<float> (r.getWidth() - 12, 14), juce::Point<float> (12, r.getHeight() - 12),
+                     juce::Point<float> (r.getWidth() - 12, r.getHeight() - 12) })
+        drawScrew (g, pt, 5.0f);
+}
+
+void FrontPanel::tick()
+{
+    const double sr = proc.getSampleRate() > 0.0 ? proc.getSampleRate() : 48000.0;
+    const int lat = proc.getLatencySamples();
+    const auto t = lat == 0 ? juce::String ("LATENCY 0 MS") : "LATENCY " + juce::String (lat * 1000.0 / sr, 1) + " MS";
+    if (t != latencyText)
+    {
+        latencyText = t;
+        repaint();
+    }
+    hold.setLampLevel (proc.getParam (pid::hold) >= 0.5f ? 1.0f : 0.0f);
+}
+
+// ===========================================================================
+ServiceHatch::ServiceHatch (MellonieProcessor& p)
+{
+    enum K { knob, sw, combo };
+    struct Item { int index; K kind; const char* label; };
+    struct Def { const char* title; int row; std::vector<Item> items; };
+    const std::vector<Def> defs = {
+        { "INPUT & DETECTION", 0, { { pid::inputCh, combo, "CHANNELS" }, { pid::hpf, knob, "HPF" }, { pid::gate, knob, "GATE/DENOISE" },
+                                    { pid::humFilter, combo, "HUM FILTER" }, { pid::onsetSens, knob, "ONSET SENS" }, { pid::swellDetect, sw, "SWELLS" },
+                                    { pid::muteRelease, sw, "MUTE REL." }, { pid::muteSens, knob, "MUTE SENS" } } },
+        { "PICKUP", 0, { { pid::compAmt, knob, "COMPENS." } } },
+        { "SUSTAIN", 0, { { pid::release, knob, "RELEASE" }, { pid::legato, knob, "LEGATO" }, { pid::sustLevel, knob, "SUST. LEVEL" } } },
+        { "OCTAVE LAYERS", 0, { { pid::octDown, knob, "-1 OCT" }, { pid::octUp, knob, "+1 OCT" }, { pid::octFifth, knob, "+5TH" } } },
+        { "TONE SHAPING", 1, { { pid::attackDepth, knob, "DE-PLUCK" }, { pid::transient, knob, "TRANSIENT" }, { pid::sharpen, knob, "PARTIALS" },
+                               { pid::dynBright, knob, "DYN. BRIGHT" }, { pid::tilt, knob, "TILT" }, { pid::formant, knob, "FORMANT" },
+                               { pid::noiseAmt, knob, "BREATH" }, { pid::chiffAmt, knob, "CHIFF" } } },
+        { "ENSEMBLE", 1, { { pid::ensVoices, knob, "VOICES" }, { pid::ensDetune, knob, "DETUNE" }, { pid::vibDepth, knob, "VIB DEPTH" },
+                           { pid::vibRate, knob, "VIB RATE" }, { pid::vibDelay, knob, "VIB DELAY" }, { pid::ensRandom, knob, "RANDOM" },
+                           { pid::ensSpread, knob, "SPREAD" } } },
+        { "TAPE MACHINE", 2, { { pid::wowDepth, knob, "WOW" }, { pid::wowRate, knob, "WOW RATE" }, { pid::flutter, knob, "FLUTTER" },
+                               { pid::flutterRate, knob, "FLUT. RATE" }, { pid::scrape, knob, "SCRAPE" }, { pid::drift, knob, "DRIFT" },
+                               { pid::tapeBands, knob, "POLYPHONY" }, { pid::bandOffset, knob, "OFFSETS" }, { pid::saturation, knob, "SATURATE" },
+                               { pid::headBump, knob, "HEAD BUMP" }, { pid::tapeComp, knob, "COMPRESS" } } },
+        { "TAPE NOISES", 2, { { pid::hiss, knob, "HISS" }, { pid::humLevel, knob, "HUM" }, { pid::humFreq, combo, "MAINS" }, { pid::motor, knob, "MOTOR" },
+                              { pid::clunk, knob, "KEY CLUNK" }, { pid::padSoft, knob, "PRESS. PAD" } } },
+        { "OUTPUT & REVERB", 3, { { pid::rvType, combo, "TYPE" }, { pid::rvSize, knob, "SIZE" }, { pid::rvDecay, knob, "DECAY" },
+                                  { pid::rvDamp, knob, "DAMPING" }, { pid::width, knob, "WIDTH" }, { pid::mix, knob, "DRY/WET" } } },
+    };
+    for (const auto& d : defs)
+    {
+        Group gr { d.title, d.row, {}, {} };
+        for (const auto& it : d.items)
+        {
+            std::unique_ptr<juce::Component> c;
+            if (it.kind == knob)
+                c = std::make_unique<Knob> (p.apvts, it.index, it.label, Knob::Size::small);
+            else if (it.kind == sw)
+                c = std::make_unique<ToggleSwitch> (p.apvts, it.index, it.label, "ON", "OFF");
+            else
+                c = std::make_unique<ParamCombo> (p.apvts, it.index, it.label);
+            addAndMakeVisible (*c);
+            gr.items.push_back (c.get());
+            owned.push_back (std::move (c));
+        }
+        groups.push_back (gr);
+    }
+}
+
+void ServiceHatch::resized()
+{
+    const int slot = 58, gap = 18, rowH = 104, top = 34;
+    std::array<int, 4> x {};
+    x.fill (16);
+    for (auto& gr : groups)
+    {
+        const int y = top + gr.row * rowH;
+        int cx = x[(size_t) gr.row];
+        const int startX = cx;
+        for (auto* c : gr.items)
+        {
+            const bool isSwitch = dynamic_cast<ToggleSwitch*> (c) != nullptr;
+            const bool isCombo = dynamic_cast<ParamCombo*> (c) != nullptr;
+            const int w = isCombo ? 84 : slot;
+            if (isSwitch)
+                c->setBounds (cx, y + 14, w, 84);
+            else if (isCombo)
+                c->setBounds (cx, y + 30, w, 48);
+            else
+                c->setBounds (cx, y + 14, w, 84);
+            cx += w;
+        }
+        gr.bounds = { startX - 6, y - 2, cx - startX + 12, rowH - 6 };
+        x[(size_t) gr.row] = cx + gap;
+    }
+}
+
+void ServiceHatch::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    drawPanelPlate (g, r, theme::creamDark);
+    // the lid
+    g.setColour (theme::ink.withAlpha (0.75f));
+    g.fillRect (r.withHeight (26.0f));
+    g.setFont (theme::labelFont (19.0f));
+    g.setColour (theme::headerText);
+    g.drawText ("SERVICE HATCH  -  ALL ADJUSTMENTS", r.withHeight (26.0f).toNearestInt(), juce::Justification::centred);
+    for (auto& gr : groups)
+    {
+        auto b = gr.bounds.toFloat();
+        g.setColour (juce::Colours::black.withAlpha (0.06f));
+        g.fillRoundedRectangle (b, 4.0f);
+        g.setColour (theme::inkSoft.withAlpha (0.5f));
+        g.drawRoundedRectangle (b, 4.0f, 1.0f);
+        engrave (g, gr.title, gr.bounds.withHeight (16).translated (0, 1), theme::stripe, 14.0f);
+    }
+    for (auto pt : { juce::Point<float> (10, 40), juce::Point<float> (r.getWidth() - 10, 40), juce::Point<float> (10, r.getHeight() - 10),
+                     juce::Point<float> (r.getWidth() - 10, r.getHeight() - 10) })
+        drawScrew (g, pt, 4.5f, 1.2f);
+}
+
+// ===========================================================================
+PickupLearnPanel::PickupLearnPanel (MellonieProcessor& p)
+    : proc (p), comp (p.apvts, pid::compAmt, "COMPENSATION", Knob::Size::normal, true), gain (p.apvts, pid::inGain, "INPUT GAIN", Knob::Size::normal, true)
+{
+    for (auto* b : { &startBtn, &cancelBtn, &saveBtn, &gainBtn, &deleteBtn, &adaptiveBtn })
+    {
+        styleDark (*b);
+        addAndMakeVisible (*b);
+    }
+    startBtn.setTooltip ("Starts the guided measurement: 2 s of silence, then about 10 s of strumming.");
+    saveBtn.setTooltip ("Saves the measured profile to the library (with this name) and uses it in this instance.");
+    gainBtn.setTooltip ("Sets the input gain so that your strumming peaks around -12 dB.");
+    deleteBtn.setTooltip ("Deletes the selected profile from the library (built-in profiles cannot be deleted).");
+    adaptiveBtn.setTooltip ("Use no profile: Mellonie slowly adapts to your guitar by itself.");
+    profiles.setTooltip ("Pickup profiles: built-in generic ones and the ones you saved. Selecting one applies it.");
+    nameEditor.setFont (theme::monoFont (15.0f));
+    nameEditor.setText ("My Guitar");
+    nameEditor.setTooltip ("Name of the profile (e.g. the guitar and pickup position).");
+    addAndMakeVisible (nameEditor);
+    addAndMakeVisible (profiles);
+    addAndMakeVisible (scope);
+    addAndMakeVisible (comp);
+    addAndMakeVisible (gain);
+    addAndMakeVisible (meter);
+    meter.onDark = true;
+    scope.setRange (-60.0f, 24.0f);
+
+    startBtn.onClick = [this] { proc.learn.start(); refresh(); };
+    cancelBtn.onClick = [this] { proc.learn.cancel(); refresh(); };
+    saveBtn.onClick = [this]
+    {
+        auto r = proc.learn.result();
+        if (! r.valid)
+            return;
+        r.setName (nameEditor.getText().trim().isEmpty() ? "My Guitar" : nameEditor.getText().trim());
+        pickups::saveToLibrary (r);
+        proc.setPickupProfile (r);
+        rebuildProfileList();
+        refresh();
+    };
+    gainBtn.onClick = [this]
+    {
+        const auto& r = proc.learn.result().valid ? proc.learn.result() : proc.getPickupProfile();
+        if (r.valid)
+            proc.setParam (pid::inGain, juce::jlimit (-24.0f, 24.0f, proc.getParam (pid::inGain) + r.suggestedGainDb()));
+    };
+    adaptiveBtn.onClick = [this] { proc.clearPickupProfile(); rebuildProfileList(); refresh(); };
+    deleteBtn.onClick = [this]
+    {
+        const int id = profiles.getSelectedId();
+        const int nb = (int) pickups::builtIns().size();
+        if (id > 100 + nb && id - 101 - nb < (int) library.size())
+        {
+            pickups::deleteFromLibrary (juce::String::fromUTF8 (library[(size_t) (id - 101 - nb)].name));
+            rebuildProfileList();
+        }
+    };
+    profiles.onChange = [this]
+    {
+        const int id = profiles.getSelectedId();
+        const auto& b = pickups::builtIns();
+        if (id == 1)
+            proc.clearPickupProfile();
+        else if (id >= 101 && id < 101 + (int) b.size())
+            proc.setPickupProfile (b[(size_t) (id - 101)]);
+        else if (id >= 101 + (int) b.size() && id - 101 - (int) b.size() < (int) library.size())
+            proc.setPickupProfile (library[(size_t) (id - 101 - (int) b.size())]);
+        refresh();
+    };
+    proc.learn.onStateChange = [this] { refresh(); };
+    rebuildProfileList();
+}
+
+PickupLearnPanel::~PickupLearnPanel()
+{
+    proc.learn.onStateChange = nullptr;
+    stopTimer();
+}
+
+void PickupLearnPanel::visibilityChanged()
+{
+    if (isVisible())
+    {
+        rebuildProfileList();
+        refresh();
+        startTimerHz (20);
+    }
+    else
+        stopTimer();
+}
+
+void PickupLearnPanel::timerCallback()
+{
+    meter.push (proc.engine.inPeak.load());
+    updateScope();
+}
+
+void PickupLearnPanel::rebuildProfileList()
+{
+    library = pickups::loadLibrary();
+    profiles.clear (juce::dontSendNotification);
+    profiles.addItem ("No profile (adaptive)", 1);
+    profiles.addSectionHeading ("Built-in");
+    const auto& b = pickups::builtIns();
+    for (int i = 0; i < (int) b.size(); ++i)
+        profiles.addItem (juce::String::fromUTF8 (b[(size_t) i].name), 101 + i);
+    if (! library.empty())
+        profiles.addSectionHeading ("My profiles");
+    for (int i = 0; i < (int) library.size(); ++i)
+        profiles.addItem (juce::String::fromUTF8 (library[(size_t) i].name), 101 + (int) b.size() + i);
+    // select the current one by name
+    const auto& cur = proc.getPickupProfile();
+    int sel = 1;
+    if (cur.valid)
+        for (int i = 0; i < profiles.getNumItems(); ++i)
+            if (profiles.getItemText (i) == juce::String::fromUTF8 (cur.name))
+                sel = profiles.getItemId (i);
+    profiles.setSelectedId (sel, juce::dontSendNotification);
+}
+
+void PickupLearnPanel::refresh()
+{
+    using S = LearnController::State;
+    const auto st = proc.learn.getState();
+    const bool running = st == S::silence || st == S::silenceStop || st == S::strum || st == S::strumStop;
+    startBtn.setEnabled (! running);
+    cancelBtn.setEnabled (running);
+    saveBtn.setEnabled (st == S::done);
+    progress = proc.learn.progress();
+    if (st == S::done && nameEditor.getText().isEmpty())
+        nameEditor.setText ("My Guitar");
+    updateScope();
+    repaint();
+}
+
+void PickupLearnPanel::updateScope()
+{
+    std::vector<Scope::Curve> curves;
+    std::vector<float> hz;
+    for (int i = 0; i < PickupProfile::kPoints; ++i)
+        hz.push_back (PickupProfile::pointHz (i));
+    // curve in use
+    {
+        Scope::Curve c;
+        c.hz = hz;
+        for (int i = 0; i < PickupProfile::kPoints; ++i)
+            c.db.push_back (proc.engine.currentCurve[(size_t) i].load());
+        c.colour = theme::phosphorAlt;
+        c.name = proc.getPickupProfile().valid ? "IN USE: " + juce::String::fromUTF8 (proc.getPickupProfile().name).toUpperCase()
+                                               : juce::String ("IN USE: ADAPTIVE");
+        // compensation (what Mellonie applies)
+        {
+            dsp::PickupComp::Curve pc {}, cc {};
+            for (int i = 0; i < PickupProfile::kPoints; ++i)
+                pc[(size_t) i] = c.db[(size_t) i];
+            dsp::PickupComp::computeComp (pc, proc.getParam (pid::compAmt), cc);
+            Scope::Curve k;
+            k.hz = hz;
+            k.db.assign (cc.begin(), cc.end());
+            k.colour = theme::phosphorAlt.withAlpha (0.7f);
+            k.dashed = true;
+            k.name = "COMPENSATION";
+            curves.push_back (c);
+            curves.push_back (k);
+        }
+    }
+    const auto& r = proc.learn.result();
+    if (r.valid)
+    {
+        Scope::Curve c;
+        c.hz = hz;
+        c.db.assign (r.curveDb.begin(), r.curveDb.end());
+        c.colour = theme::phosphor;
+        c.name = "MEASURED";
+        curves.push_back (c);
+    }
+    const auto& noiseSrc = r.hasNoise ? r : proc.getPickupProfile();
+    if (noiseSrc.hasNoise)
+    {
+        // noise floor relative to the strum level (approx.: PSD in dB, shifted for display)
+        Scope::Curve c;
+        c.hz = hz;
+        float mx = -1.0e9f;
+        for (float v : noiseSrc.noisePsdDb)
+            mx = std::max (mx, v);
+        for (int i = 0; i < PickupProfile::kPoints; ++i)
+            c.db.push_back (noiseSrc.noisePsdDb[(size_t) i] - mx - 30.0f);
+        c.colour = theme::phosphorDim.brighter (0.6f);
+        c.dashed = true;
+        c.name = "NOISE FLOOR";
+        curves.push_back (c);
+    }
+    scope.setCurves (std::move (curves));
+    using S = LearnController::State;
+    const auto st = proc.learn.getState();
+    scope.setMessage (st == S::silence || st == S::strum ? proc.learn.statusText() : juce::String());
+}
+
+void PickupLearnPanel::resized()
+{
+    auto r = getLocalBounds().reduced (16, 12);
+    r.removeFromTop (22);
+    auto left = r.removeFromLeft (650);
+    scope.setBounds (left.removeFromTop (300));
+    left.removeFromTop (34); // status text + progress (painted)
+    auto row = left.removeFromTop (30);
+    startBtn.setBounds (row.removeFromLeft (150).reduced (2));
+    cancelBtn.setBounds (row.removeFromLeft (110).reduced (2));
+    row.removeFromLeft (10);
+    nameEditor.setBounds (row.removeFromLeft (220).reduced (2));
+    saveBtn.setBounds (row.removeFromLeft (150).reduced (2));
+    left.removeFromTop (8);
+    auto row2 = left.removeFromTop (28);
+    profiles.setBounds (row2.removeFromLeft (300).reduced (2));
+    deleteBtn.setBounds (row2.removeFromLeft (90).reduced (2));
+    adaptiveBtn.setBounds (row2.removeFromLeft (200).reduced (2));
+
+    auto right = r.withTrimmedLeft (24);
+    auto knobs = right.removeFromTop (170);
+    comp.setBounds (knobs.removeFromLeft (knobs.getWidth() / 2).withSizeKeepingCentre (130, 160));
+    gain.setBounds (knobs.withSizeKeepingCentre (130, 160));
+    meter.setBounds (right.removeFromTop (14).reduced (40, 0));
+    right.removeFromTop (12);
+    gainBtn.setBounds (right.removeFromTop (30).reduced (40, 2));
+}
+
+void PickupLearnPanel::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    g.setGradientFill (juce::ColourGradient (theme::equipment, 0, 0, theme::equipmentDark, 0, r.getHeight(), false));
+    g.fillRect (r);
+    g.setColour (juce::Colours::black.withAlpha (0.4f));
+    g.drawRect (r.reduced (6.0f), 2.0f);
+    g.setFont (theme::labelFont (20.0f));
+    g.setColour (theme::headerText);
+    g.drawText ("PICKUP LEARN  -  GUITAR & PICKUP ANALYSER", juce::Rectangle<int> (16, 8, 650, 22), juce::Justification::left);
+    // status + progress
+    auto sb = juce::Rectangle<int> (16, scope.getBottom() + 4, 650, 30);
+    g.setColour (juce::Colours::black);
+    g.fillRoundedRectangle (sb.toFloat(), 3.0f);
+    g.setColour (theme::phosphorDim);
+    g.fillRoundedRectangle (sb.toFloat().withWidth ((float) sb.getWidth() * progress), 3.0f);
+    g.setColour (theme::phosphor);
+    g.setFont (theme::monoFont (13.0f));
+    g.drawFittedText (proc.learn.statusText(), sb.reduced (8, 1), juce::Justification::centredLeft, 2);
+    // help text on the right
+    auto help = juce::Rectangle<int> (scope.getRight() + 30, gainBtn.getBottom() + 14, getWidth() - scope.getRight() - 50, 150);
+    g.setColour (theme::headerText.withAlpha (0.75f));
+    g.setFont (juce::Font (juce::FontOptions (13.5f)));
+    g.drawFittedText ("Measure your guitar once: Mellonie removes the colouration of guitar, pickup and cable, "
+                      "learns the noise floor (gate / denoise, sustain does not hold hiss) and detects mains hum.\n"
+                      "Tip: neck pickup, tone slightly rolled off.",
+                      help, juce::Justification::topLeft, 9);
+    for (auto pt : { juce::Point<float> (14, 14), juce::Point<float> (r.getWidth() - 14, 14), juce::Point<float> (14, r.getHeight() - 14),
+                     juce::Point<float> (r.getWidth() - 14, r.getHeight() - 14) })
+        drawScrew (g, pt, 4.5f);
+}
+
+// ===========================================================================
+TimbreLabPanel::TimbreLabPanel (MellonieProcessor& p) : proc (p)
+{
+    for (auto* b : { &loadBtn, &saveBtn, &deleteBtn, &assignBtn[0], &assignBtn[1], &assignBtn[2] })
+    {
+        styleDark (*b);
+        addAndMakeVisible (*b);
+    }
+    loadBtn.setTooltip ("Choose WAV / AIFF / FLAC files of sustained notes or phrases (or drag & drop them here).");
+    saveBtn.setTooltip ("Saves the sound to your library (Sounds folder).");
+    deleteBtn.setTooltip ("Deletes the selected sound from your library.");
+    for (int t = 0; t < 3; ++t)
+        assignBtn[t].setTooltip ("Puts this sound on track " + juce::String::charToString ((juce::juce_wchar) ('A' + t))
+                                 + " of the Custom bank (and switches to the Custom bank).");
+    nameEditor.setFont (theme::monoFont (15.0f));
+    nameEditor.setTooltip ("Name of the sound.");
+    addAndMakeVisible (nameEditor);
+    library.setTooltip ("Your sounds. Select one to edit or assign it.");
+    addAndMakeVisible (library);
+    addAndMakeVisible (scope);
+    scope.setRange (-60.0f, 6.0f);
+    status.setFont (theme::monoFont (13.0f));
+    status.setColour (juce::Label::textColourId, theme::phosphor);
+    status.setJustificationType (juce::Justification::centredLeft);
+    addAndMakeVisible (status);
+
+    setupTweak (tiltS, -12, 12, 0, 0.1, " dB/oct", "Tilt correction: darker / brighter.");
+    setupTweak (attackS, 5, 150, 25, 1, " ms", "Attack time of the sound.");
+    setupTweak (voicesS, 1, 8, 1, 1, "", "Ensemble voices of the sound.");
+    setupTweak (noiseS, 0, 200, 100, 1, " %", "Noise / breath amount relative to the analysis.");
+    setupTweak (vibS, 0, 40, 4, 0.5, " ct", "Vibrato depth of the sound.");
+    for (auto* s : { &tiltS, &attackS, &voicesS, &noiseS, &vibS })
+    {
+        s->onValueChange = [this] { applyTweaks(); };
+        addAndMakeVisible (*s);
+    }
+
+    loadBtn.onClick = [this]
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Reference audio files", juce::File(), "*.wav;*.aif;*.aiff;*.flac");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
+                              [this] (const juce::FileChooser& fc)
+                              {
+                                  if (fc.getResults().size() > 0)
+                                      analyse (fc.getResults());
+                              });
+    };
+    saveBtn.onClick = [this]
+    {
+        if (! haveWorking)
+            return;
+        auto name = nameEditor.getText().trim();
+        if (name.isEmpty())
+            name = "My Sound";
+        working.setName (name.toRawUTF8());
+        if (! working.user || juce::String (working.id).isEmpty())
+            working.setId (sounds::makeUserId (name).toRawUTF8());
+        working.user = true;
+        sounds::saveUserSound (working);
+        base = working;
+        rebuildLibrary();
+        status.setText ("Saved \"" + name + "\" to " + sounds::userFolder().getFullPathName(), juce::dontSendNotification);
+    };
+    deleteBtn.onClick = [this]
+    {
+        const int i = library.getSelectedItemIndex();
+        if (i >= 0 && i < (int) userSounds.size())
+        {
+            sounds::deleteUserSound (userSounds[(size_t) i].id);
+            rebuildLibrary();
+        }
+    };
+    for (int t = 0; t < 3; ++t)
+        assignBtn[t].onClick = [this, t]
+        {
+            if (! haveWorking)
+                return;
+            auto s = working;
+            auto name = nameEditor.getText().trim();
+            if (name.isNotEmpty())
+                s.setName (name.toRawUTF8());
+            if (juce::String (s.id).isEmpty())
+                s.setId (sounds::makeUserId (name.isEmpty() ? "sound" : name).toRawUTF8());
+            if (proc.getParam (pid::bank) < (float) kCustomBank - 0.5f)
+            {
+                // first copy the current bank into the Custom bank
+                const auto cur = proc.currentTrackSounds();
+                for (int k = 0; k < 3; ++k)
+                    proc.setCustomSound (k, cur[(size_t) k]);
+            }
+            proc.setCustomSound (t, s);
+            proc.setParam (pid::bank, (float) kCustomBank);
+            proc.setParam (pid::station, (float) t);
+            status.setText ("\"" + juce::String::fromUTF8 (s.name) + "\" is now on track " + juce::String::charToString ((juce::juce_wchar) ('A' + t))
+                                + " of the Custom bank.",
+                            juce::dontSendNotification);
+        };
+    library.onChange = [this]
+    {
+        const int i = library.getSelectedItemIndex();
+        if (i >= 0 && i < (int) userSounds.size())
+            setWorking (userSounds[(size_t) i], false);
+    };
+    rebuildLibrary();
+    status.setText ("Drop audio files (WAV / AIFF / FLAC) of sustained notes here, or press LOAD FILES.", juce::dontSendNotification);
+    updateScope();
+}
+
+TimbreLabPanel::~TimbreLabPanel() { *alive = false; }
+
+void TimbreLabPanel::rebuildLibrary()
+{
+    userSounds = sounds::loadUserSounds();
+    library.clear (juce::dontSendNotification);
+    for (int i = 0; i < (int) userSounds.size(); ++i)
+        library.addItem (juce::String::fromUTF8 (userSounds[(size_t) i].name), i + 1);
+    library.setTextWhenNothingSelected (userSounds.empty() ? "(no sounds saved yet)" : "My sounds...");
+}
+
+void TimbreLabPanel::filesDropped (const juce::StringArray& files, int, int)
+{
+    dragOver = false;
+    juce::Array<juce::File> f;
+    for (auto& s : files)
+        f.add (juce::File (s));
+    analyse (f);
+}
+
+void TimbreLabPanel::analyse (const juce::Array<juce::File>& files)
+{
+    if (busy)
+        return;
+    busy = true;
+    busyProgress = 0.0f;
+    status.setText ("Analysing " + juce::String (files.size()) + " file(s)...", juce::dontSendNotification);
+    repaint();
+    auto flag = alive;
+    juce::Component::SafePointer<TimbreLabPanel> safe (this);
+    juce::Thread::launch ([files, flag, safe]
+    {
+        auto res = TimbreCapture::analyse (files, [safe, flag] (float p)
+        {
+            juce::MessageManager::callAsync ([safe, flag, p]
+            {
+                if (*flag && safe != nullptr)
+                {
+                    safe->busyProgress = p;
+                    safe->repaint();
+                }
+            });
+        });
+        juce::MessageManager::callAsync ([safe, flag, res, files]
+        {
+            if (! *flag || safe == nullptr)
+                return;
+            auto* self = safe.getComponent();
+            self->busy = false;
+            self->status.setText (res.message, juce::dontSendNotification);
+            if (res.ok)
+            {
+                self->capHz = res.hz;
+                self->capDb = res.db;
+                auto s = res.sound;
+                const auto name = files[0].getFileNameWithoutExtension().substring (0, 30);
+                s.setName (name.toRawUTF8());
+                s.setId (sounds::makeUserId (name).toRawUTF8());
+                self->nameEditor.setText (name);
+                self->setWorking (s, true);
+            }
+            self->repaint();
+        });
+    });
+}
+
+void TimbreLabPanel::setWorking (const SoundData& s, bool captured)
+{
+    base = s;
+    working = s;
+    haveWorking = true;
+    if (! captured)
+    {
+        capHz.clear();
+        capDb.clear();
+        for (int i = 0; i < s.numCurve; ++i)
+        {
+            capHz.push_back (s.curveHz[(size_t) i]);
+            capDb.push_back (s.curveDb[(size_t) i]);
+        }
+        nameEditor.setText (juce::String::fromUTF8 (s.name));
+    }
+    tiltS.setValue (0.0, juce::dontSendNotification);
+    attackS.setValue (s.attackMs, juce::dontSendNotification);
+    voicesS.setValue (s.ensVoices, juce::dontSendNotification);
+    noiseS.setValue (100.0, juce::dontSendNotification);
+    vibS.setValue (s.vibDepth, juce::dontSendNotification);
+    applyTweaks();
+}
+
+void TimbreLabPanel::applyTweaks()
+{
+    if (! haveWorking)
+        return;
+    working = base;
+    working.tilt = juce::jlimit (-24.0f, 12.0f, base.tilt + (float) tiltS.getValue());
+    working.attackMs = (float) attackS.getValue();
+    working.ensVoices = (int) voicesS.getValue();
+    working.noisePartial = base.noisePartial * (float) noiseS.getValue() * 0.01f;
+    working.noiseColour = base.noiseColour * (float) noiseS.getValue() * 0.01f;
+    working.vibDepth = (float) vibS.getValue();
+    updateScope();
+}
+
+void TimbreLabPanel::updateScope()
+{
+    std::vector<Scope::Curve> curves;
+    const auto hz = gridHz();
+    // current track sound of the instrument (reference)
+    const auto cur = proc.currentTrackSounds();
+    const int st = juce::jlimit (0, 2, juce::roundToInt (proc.getParam (pid::station)));
+    {
+        Scope::Curve c;
+        c.hz = hz;
+        c.db = soundEnvelopeDb (cur[(size_t) st], hz);
+        c.colour = theme::phosphorAlt.withAlpha (0.8f);
+        c.dashed = true;
+        c.name = "CURRENT: " + juce::String::fromUTF8 (cur[(size_t) st].name).toUpperCase();
+        curves.push_back (c);
+    }
+    if (! capHz.empty())
+    {
+        Scope::Curve c;
+        c.hz = capHz;
+        c.db = capDb;
+        c.colour = theme::phosphor;
+        c.name = "CAPTURED";
+        curves.push_back (c);
+    }
+    if (haveWorking)
+    {
+        Scope::Curve c;
+        c.hz = hz;
+        c.db = soundEnvelopeDb (working, hz);
+        c.colour = juce::Colour (0xff8fd7ff);
+        c.name = "MODEL";
+        curves.push_back (c);
+    }
+    scope.setCurves (std::move (curves));
+    scope.setMessage (haveWorking ? juce::String() : juce::String ("DROP AUDIO FILES HERE"));
+}
+
+void TimbreLabPanel::resized()
+{
+    auto r = getLocalBounds().reduced (16, 12);
+    r.removeFromTop (22);
+    auto left = r.removeFromLeft (650);
+    scope.setBounds (left.removeFromTop (300));
+    left.removeFromTop (4);
+    status.setBounds (left.removeFromTop (28));
+    left.removeFromTop (4);
+    auto row = left.removeFromTop (30);
+    loadBtn.setBounds (row.removeFromLeft (150).reduced (2));
+    row.removeFromLeft (10);
+    nameEditor.setBounds (row.removeFromLeft (230).reduced (2));
+    saveBtn.setBounds (row.removeFromLeft (130).reduced (2));
+    left.removeFromTop (8);
+    auto row2 = left.removeFromTop (28);
+    library.setBounds (row2.removeFromLeft (300).reduced (2));
+    deleteBtn.setBounds (row2.removeFromLeft (90).reduced (2));
+
+    auto right = r.withTrimmedLeft (24);
+    right.removeFromTop (20);
+    auto k1 = right.removeFromTop (110);
+    const int kw = k1.getWidth() / 3;
+    tiltS.setBounds (k1.removeFromLeft (kw).reduced (6));
+    attackS.setBounds (k1.removeFromLeft (kw).reduced (6));
+    voicesS.setBounds (k1.reduced (6));
+    right.removeFromTop (20);
+    auto k2 = right.removeFromTop (110);
+    noiseS.setBounds (k2.removeFromLeft (kw).reduced (6));
+    vibS.setBounds (k2.removeFromLeft (kw).reduced (6));
+    right.removeFromTop (16);
+    auto ab = right.removeFromTop (30);
+    const int bw = ab.getWidth() / 3;
+    for (int t = 0; t < 3; ++t)
+        assignBtn[t].setBounds (ab.removeFromLeft (bw).reduced (2));
+}
+
+void TimbreLabPanel::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    g.setGradientFill (juce::ColourGradient (theme::equipment, 0, 0, theme::equipmentDark, 0, r.getHeight(), false));
+    g.fillRect (r);
+    g.setColour (juce::Colours::black.withAlpha (0.4f));
+    g.drawRect (r.reduced (6.0f), 2.0f);
+    g.setFont (theme::labelFont (20.0f));
+    g.setColour (theme::headerText);
+    g.drawText ("TIMBRE LAB  -  CAPTURE A SOUND FROM YOUR OWN RECORDINGS", juce::Rectangle<int> (16, 8, 700, 22), juce::Justification::left);
+    // knob captions
+    g.setFont (theme::labelFont (15.0f));
+    auto cap = [&] (juce::Slider& s, const char* t)
+    { g.drawText (t, s.getBounds().translated (0, -18).withHeight (16), juce::Justification::centred); };
+    cap (tiltS, "TILT");
+    cap (attackS, "ATTACK");
+    cap (voicesS, "VOICES");
+    cap (noiseS, "BREATH / NOISE");
+    cap (vibS, "VIBRATO");
+    g.setFont (theme::labelFont (15.0f));
+    g.drawText ("ASSIGN TO THE CUSTOM BANK", juce::Rectangle<int> (assignBtn[0].getX(), assignBtn[0].getY() - 18, 400, 16), juce::Justification::left);
+    if (busy)
+    {
+        auto b = scope.getBounds().toFloat().withTrimmedTop ((float) scope.getHeight() - 6.0f);
+        g.setColour (theme::phosphor);
+        g.fillRect (b.withWidth (b.getWidth() * busyProgress));
+    }
+    if (dragOver)
+    {
+        g.setColour (theme::phosphor.withAlpha (0.8f));
+        g.drawRoundedRectangle (scope.getBounds().toFloat().expanded (3.0f), 8.0f, 3.0f);
+    }
+    for (auto pt : { juce::Point<float> (14, 14), juce::Point<float> (r.getWidth() - 14, 14), juce::Point<float> (14, r.getHeight() - 14),
+                     juce::Point<float> (r.getWidth() - 14, r.getHeight() - 14) })
+        drawScrew (g, pt, 4.5f);
+}
+} // namespace mellonie
