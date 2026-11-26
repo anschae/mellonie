@@ -32,10 +32,11 @@ public:
     /** Live level of the current capture (dBFS peak), for the panel meter. */
     float liveLevelDb() const noexcept;
 
-    static constexpr double kSilenceSeconds = 2.0;
-    static constexpr double kStrumSeconds = 10.0;
+    double silenceSeconds = 2.0; // phase lengths (shortened by the tests)
+    double strumSeconds = 10.0;
 
     std::function<void()> onStateChange;
+    float lastHumScore50 = 0, lastHumScore60 = 0; // diagnostics
 
 private:
     void timerCallback() override;

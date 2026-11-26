@@ -62,12 +62,12 @@ void Engine::prepare (double sampleRate, int maxBlockSize)
     tsSA = onePoleCoef (8.0f, sr);
     tsSR = onePoleCoef (30.0f, sr);
 
-    // hum detector oscillators: 50/60 Hz x harmonics 1..4, references 17 Hz above each
-    for (int j = 0; j < 16; ++j)
+    // hum detector oscillators: 50/60 Hz x harmonics 1..4, references 17 Hz above and 13 Hz below each
+    for (int j = 0; j < 24; ++j)
     {
         const int h = (j % 8) % 4 + 1;
         const double base = (j % 8) < 4 ? 50.0 : 60.0;
-        const double f = base * h + (j >= 8 ? 17.0 : 0.0);
+        const double f = base * h + (j >= 16 ? -13.0 : (j >= 8 ? 17.0 : 0.0));
         humRot[(size_t) j] = std::polar (1.0, -2.0 * juce::MathConstants<double>::pi * f / sr);
     }
 
@@ -339,15 +339,21 @@ void Engine::processChunk (const float* const* in, int numIn, float* outL, float
     if (learnRunning != lastLearnRunning)
     {
         lastLearnRunning = learnRunning;
+    }
+    if (learnRunning != 0 && learnRunning != learnPhaseStarted)
+    {
+        learnPhaseStarted = learnRunning;
         learn.sumSq = 0.0;
         learn.samples = 0;
         learn.peak.store (0.0f);
-        for (int j = 0; j < 16; ++j)
+        for (int j = 0; j < 24; ++j)
         {
             humOsc[(size_t) j] = { 1.0, 0.0 };
             humSum[(size_t) j] = {};
         }
     }
+    if (learnRunning == 0)
+        learnPhaseStarted = 0;
     if (learnRunning != 0)
     {
         float pk = learn.peak.load (std::memory_order_relaxed);
@@ -357,7 +363,7 @@ void Engine::processChunk (const float* const* in, int numIn, float* outL, float
             learn.sumSq += x * x;
             pk = std::max (pk, (float) std::abs (x));
             if (learnRunning == LearnCapture::silence)
-                for (int j = 0; j < 16; ++j)
+                for (int j = 0; j < 24; ++j)
                 {
                     humSum[(size_t) j] += (double) monoIn[(size_t) i] * humOsc[(size_t) j];
                     humOsc[(size_t) j] *= humRot[(size_t) j];
@@ -366,10 +372,12 @@ void Engine::processChunk (const float* const* in, int numIn, float* outL, float
         learn.samples += n;
         learn.peak.store (pk, std::memory_order_relaxed);
         if (learnRunning == LearnCapture::silence)
-            for (int j = 0; j < 16; ++j)
-            {
+            for (int j = 0; j < 24; ++j)
                 humOsc[(size_t) j] /= std::abs (humOsc[(size_t) j]);
-                (j < 8 ? learn.humAcc[(size_t) j] : learn.humRef[(size_t) (j - 8)]) = std::norm (humSum[(size_t) j]);
+            for (int j = 0; j < 8; ++j)
+            {
+                learn.humAcc[(size_t) j] = std::norm (humSum[(size_t) j]);
+                learn.humRef[(size_t) j] = 0.5 * (std::norm (humSum[(size_t) j + 8]) + std::norm (humSum[(size_t) j + 16]));
             }
     }
 

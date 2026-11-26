@@ -41,7 +41,7 @@ struct LearnCapture
     double sumSq = 0.0;
     int64_t samples = 0;
     std::array<double, 12> humAcc {}; // hum detector: 50/60 Hz harmonics (6 each), power
-    std::array<double, 12> humRef {}; // reference frequencies next to them
+    std::array<double, 12> humRef {}; // mean power of the reference frequencies next to them
     int fftSize = 2048;
     double sampleRate = 48000.0;
     double windowSumSq = 768.0;

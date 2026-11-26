@@ -129,7 +129,7 @@ private:
     Fader bypassFade;
 
     // learn (time domain)
-    int lastLearnRunning = 0;
+    int lastLearnRunning = 0, learnPhaseStarted = 0;
     std::array<std::complex<double>, 24> humOsc {}, humRot {};
     std::array<std::complex<double>, 24> humSum {};
 

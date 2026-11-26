@@ -32,8 +32,8 @@ float LearnController::progress() const noexcept
     const double t = now() - phaseStart;
     switch (state)
     {
-        case State::silence: return (float) juce::jlimit (0.0, 1.0, t / kSilenceSeconds);
-        case State::strum: return (float) juce::jlimit (0.0, 1.0, t / kStrumSeconds);
+        case State::silence: return (float) juce::jlimit (0.0, 1.0, t / silenceSeconds);
+        case State::strum: return (float) juce::jlimit (0.0, 1.0, t / strumSeconds);
         case State::silenceStop:
         case State::strumStop:
         case State::done: return 1.0f;
@@ -83,7 +83,7 @@ void LearnController::timerCallback()
     switch (state)
     {
         case State::silence:
-            if (t - phaseStart >= kSilenceSeconds)
+            if (t - phaseStart >= silenceSeconds)
             {
                 cap.requested.store (dsp::LearnCapture::idle, std::memory_order_release);
                 stopStart = t;
@@ -105,7 +105,7 @@ void LearnController::timerCallback()
             }
             break;
         case State::strum:
-            if (t - phaseStart >= kStrumSeconds)
+            if (t - phaseStart >= strumSeconds)
             {
                 cap.requested.store (dsp::LearnCapture::idle, std::memory_order_release);
                 stopStart = t;
@@ -168,16 +168,17 @@ bool LearnController::computeSilence()
     cap.excludeBelowEnergy.store ((float) (silenceFrameEnergy * 31.6));
 
     // mains hum: harmonics stand out against their neighbours
-    double s50 = 0.0, s60 = 0.0;
+    // score = strongest harmonic above its two neighbour references (dB)
+    double s50 = -100.0, s60 = -100.0;
     for (int h = 0; h < 4; ++h)
     {
-        s50 += 10.0 * std::log10 ((cap.humAcc[(size_t) h] + 1.0e-30) / (cap.humRef[(size_t) h] + 1.0e-30));
-        s60 += 10.0 * std::log10 ((cap.humAcc[(size_t) h + 4] + 1.0e-30) / (cap.humRef[(size_t) h + 4] + 1.0e-30));
+        s50 = std::max (s50, 10.0 * std::log10 ((cap.humAcc[(size_t) h] + 1.0e-30) / (cap.humRef[(size_t) h] + 1.0e-30)));
+        s60 = std::max (s60, 10.0 * std::log10 ((cap.humAcc[(size_t) h + 4] + 1.0e-30) / (cap.humRef[(size_t) h + 4] + 1.0e-30)));
     }
-    s50 /= 4.0;
-    s60 /= 4.0;
+    lastHumScore50 = (float) s50;
+    lastHumScore60 = (float) s60;
     res.humHz = 0.0f;
-    if (std::max (s50, s60) > 8.0 && rms > 1.0e-6)
+    if (std::max (s50, s60) > 15.0 && rms > 1.0e-6)
         res.humHz = s50 > s60 ? 50.0f : 60.0f;
     return true;
 }
