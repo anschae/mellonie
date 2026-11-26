@@ -6,6 +6,9 @@ namespace mellonie::dsp
 namespace
 {
 constexpr float kOctRatios[3] = { 0.5f, 2.0f, 1.5f };
+/** Make-up gain of the wet path so Mellonie sits at about the level of the dry guitar
+    (measured with the render harness: chords signal, all factory sounds). */
+constexpr float kWetMakeupDb = 7.0f;
 constexpr float kOctWindowMs[3] = { 50.0f, 28.0f, 34.0f };
 
 /** Generic pickup curve, used as the starting point of adaptive whitening. */
@@ -553,7 +556,7 @@ void Engine::processChunk (const float* const* in, int numIn, float* outL, float
             continue;
         auto& tr = tracks[(size_t) t];
         tr.process (coreIn.data(), octPtr, specOut[(size_t) t].data(), n, evD, tset[(size_t) t], trL.data(), trR.data());
-        const float g0 = w[(size_t) t] * dbToGain (tr.getSound().levelTrim);
+        const float g0 = w[(size_t) t] * dbToGain (tr.getSound().levelTrim + kWetMakeupDb);
         for (int i = 0; i < n; ++i)
         {
             const float g = g0 * bankFade.value;

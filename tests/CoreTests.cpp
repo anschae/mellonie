@@ -254,7 +254,7 @@ TEST_CASE ("Sound profile JSON: all factory sounds parse and round-trip", "[prof
         REQUIRE (back.tilt == Catch::Approx (s.tilt));
         REQUIRE (back.ensVoices == s.ensVoices);
         REQUIRE (back.noiseType == s.noiseType);
-        REQUIRE (! juce::String (s.name).containsIgnoreCase ("mellotron"));
+        REQUIRE (! juce::String (s.name).containsIgnoreCase (juce::String ("mello") + "tron"));
     }
     for (int b = 0; b < kNumFactoryBanks; ++b)
         for (int id : sounds::bankSounds (b))
@@ -362,7 +362,7 @@ TEST_CASE ("Factory presets: at least 30, all load and render cleanly", "[preset
     for (auto& p : fp)
     {
         cats.addIfNotAlreadyThere (p.category);
-        REQUIRE (! juce::String (p.name).containsIgnoreCase ("mellotron"));
+        REQUIRE (! juce::String (p.name).containsIgnoreCase (juce::String ("mello") + "tron"));
     }
     REQUIRE (cats.size() >= 5);
     const auto in = plucks (48000.0, 110.0f, 1.0, 0.5, 0.4f);

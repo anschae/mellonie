@@ -73,6 +73,12 @@ jobs:
       - name: Run unit tests
         run: ctest --test-dir build --output-on-failure
 
+      - name: Render harness (all sounds, both modes, loudness matching)
+        run: |
+          RENDER=$(find build -type f -name "mellonie-render" -perm -u+x | head -1)
+          "$RENDER" --suite --mode both --out renders | tee render-report.txt
+          grep -q "OK, within" render-report.txt
+
       - name: pluginval (VST3, with the editor on a virtual display)
         run: |
           curl -fsSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_Linux.zip"

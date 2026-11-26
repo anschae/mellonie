@@ -153,7 +153,15 @@ int main (int argc, char* argv[])
         std::printf ("%-14s %-4s", "sound", "mode");
         for (auto& s : set)
             std::printf (" %18s", s.name);
-        std::printf ("   (peak / rms dBFS)   rt x\n");
+        std::printf ("   (peak / rms dBFS)   rt x\n%-19s", "input");
+        for (auto& s : set)
+        {
+            const auto in = testsig::make (s, sr);
+            const auto lv = measure (in);
+            std::printf (" %8.1f / %7.1f", lv.peakDb, lv.rmsDb);
+            writeWav (cwd.getChildFile (outDir).getChildFile ("input").getChildFile (juce::String (s.name) + ".wav"), in, sr);
+        }
+        std::printf ("\n");
         for (int fi = 0; fi < (int) fs.size(); ++fi)
             for (int m : modes)
             {
