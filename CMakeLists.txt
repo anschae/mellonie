@@ -117,8 +117,8 @@ file(GLOB_RECURSE ML_SOURCES CONFIGURE_DEPENDS
 list(FILTER ML_SOURCES EXCLUDE REGEX ".*/src/PluginEntry\\.cpp$")
 target_sources(MLShared INTERFACE ${ML_SOURCES})
 
-# MSVC internal compiler error (C1001) during LTCG code generation of the large
-# factory preset table: compile that one file without whole-program optimisation.
+# MSVC (VS 18 on the GitHub runner) crashed on the factory preset table (C1001
+# under LTCG). The table is now built call by call; this file also skips /GL.
 if(MSVC)
     set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/src/model/FactoryPresets.cpp
         PROPERTIES COMPILE_OPTIONS "/GL-")

@@ -142,7 +142,7 @@ The envelope is the desired **output** envelope; the engine subtracts the refere
 - No modal loops (plugin builds): name entry is an inline bar, menus use `showMenuAsync`, file chooser `launchAsync`.
 
 ## Rules
-- **MSVC LTCG ICE**: large brace-initialised tables (e.g. `factoryPresets()`) can crash MSVC with C1001 during LTO code generation. `FactoryPresets.cpp` is compiled with `/GL-` + `#pragma optimize("", off)` on MSVC — keep that when adding presets; do the same for any new big static table.
+- **MSVC crash on big aggregate tables**: one large brace-initialised `std::vector<FactoryPreset>` crashed the MSVC of the runner (VS 18; C1001 under LTCG, access violation without). Presets are added with one `add (p, ...)` call each in `makePresets()`, and `FactoryPresets.cpp` is compiled with `/GL-`. Keep that pattern for new presets and other big static tables.
 - **Tests must not depend on wall-clock speed** (the macOS runner is slow). `LearnController::clock` lets tests drive the phases with audio time.
 - Real-time safety: no allocation, locks, I/O or logging on the audio thread; preallocate in `prepare`; `ScopedNoDenormals`; smooth all parameters; any block size; 44.1–192 kHz.
 - Parameter IDs and choice-list orders are permanent. Bump `kStateVersion` + add a migration in `MellonieProcessor::migrate` when the state layout changes.
