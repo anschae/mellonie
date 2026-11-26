@@ -8,7 +8,7 @@ cmake_minimum_required(VERSION 3.24)
 # ==============================================================================
 set(ML_PLUGIN_NAME        "Mellonie")
 set(ML_TARGET             "Mellonie")
-set(ML_VERSION            "0.3.0")
+set(ML_VERSION            "0.3.1")
 set(ML_COMPANY_NAME       "anschae")
 set(ML_MANUFACTURER_CODE  "Ansc")   # same as Synthia / IRene / Prog Delay
 set(ML_PLUGIN_CODE        "Mlni")
@@ -116,6 +116,13 @@ file(GLOB_RECURSE ML_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 list(FILTER ML_SOURCES EXCLUDE REGEX ".*/src/PluginEntry\\.cpp$")
 target_sources(MLShared INTERFACE ${ML_SOURCES})
+
+# MSVC internal compiler error (C1001) during LTCG code generation of the large
+# factory preset table: compile that one file without whole-program optimisation.
+if(MSVC)
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/src/model/FactoryPresets.cpp
+        PROPERTIES COMPILE_OPTIONS "/GL-")
+endif()
 
 target_include_directories(MLShared INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 

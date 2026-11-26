@@ -7,6 +7,7 @@
 // The audio thread does the accumulation (dsp::LearnCapture); this class only
 // drives the phases with a timer that runs while learning.
 
+#include <functional>
 #include <juce_events/juce_events.h>
 #include "dsp/SpectralCore.h"
 #include "model/PickupProfile.h"
@@ -34,6 +35,9 @@ public:
 
     double silenceSeconds = 2.0; // phase lengths (shortened by the tests)
     double strumSeconds = 10.0;
+    /** Clock for the phase lengths in seconds. Default: wall clock. The tests
+        use the amount of audio fed in, so they don't depend on CI speed. */
+    std::function<double()> clock;
 
     std::function<void()> onStateChange;
     float lastHumScore50 = 0, lastHumScore60 = 0; // diagnostics
@@ -43,6 +47,7 @@ private:
     void setState (State s);
     bool computeSilence();
     bool computeStrum();
+    double now() const;
     void spectrumToPoints (std::array<float, PickupProfile::kPoints>& outDb, bool psd) const;
 
     dsp::LearnCapture& cap;

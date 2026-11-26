@@ -2,10 +2,10 @@
 
 namespace mellonie
 {
-namespace
+double LearnController::now() const
 {
-double now() { return juce::Time::getMillisecondCounterHiRes() * 0.001; }
-} // namespace
+    return clock ? clock() : juce::Time::getMillisecondCounterHiRes() * 0.001;
+}
 
 void LearnController::start()
 {

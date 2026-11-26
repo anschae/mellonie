@@ -9,6 +9,13 @@ namespace mellonie
 // 2 Trombone/Horn/Trumpet, 3 Oboe/Clarinet/Alto Sax, 4 3 Violins/Cello/Flute,
 // 5 Male/Mixed/Female Choir, 6 Flute/3 Violins/Mixed Choir, 7 Custom.
 // Station: 0 = A, 1 = B, 2 = C (fractions blend). No song or band names!
+// MSVC (VS 2022 17.x on the GitHub runner) hits an internal compiler error
+// (C1001) while generating code for this large static initialiser under LTCG.
+// The table is built once, so it is compiled without optimisation there (and
+// without /GL, see CMakeLists.txt).
+#if defined(_MSC_VER) && ! defined(__clang__)
+ #pragma optimize ("", off)
+#endif
 // clang-format off
 const std::vector<FactoryPreset>& factoryPresets()
 {
@@ -110,6 +117,9 @@ const std::vector<FactoryPreset>& factoryPresets()
     return presets;
 }
 // clang-format on
+#if defined(_MSC_VER) && ! defined(__clang__)
+ #pragma optimize ("", on)
+#endif
 
 void applyFactoryPreset (MellonieProcessor& proc, const FactoryPreset& preset)
 {

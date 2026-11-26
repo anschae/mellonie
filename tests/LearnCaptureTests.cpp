@@ -13,11 +13,14 @@ TEST_CASE ("Pickup Learn end-to-end: noise floor, hum, curve, suggested gain", "
     auto& lc = r.proc.learn;
     lc.silenceSeconds = 0.6;
     lc.strumSeconds = 1.5;
+    // phases are timed by the audio fed in, not by the wall clock: a slow CI
+    // runner (macOS) otherwise ends the silence phase before enough frames arrived
+    int64_t t = 0;
+    lc.clock = [&t, sr] { return (double) t / sr; };
     lc.start();
     REQUIRE (lc.getState() == LearnController::State::silence);
 
     juce::Random rnd (3);
-    int64_t t = 0;
     std::vector<testsig::Pluck> pl;
     for (int i = 0; i < 6; ++i)
         testsig::strum (pl, 0.05 + i * 0.35, { 40, 45, 50, 55, 59, 64 }, 0.3f);

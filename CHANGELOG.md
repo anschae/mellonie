@@ -2,6 +2,12 @@
 
 All notable changes to Mellonie are documented here. Versions follow semantic versioning.
 
+## [0.3.1] - 2026-11-26
+
+### Fixed
+- Windows build: MSVC crashed with an internal compiler error (C1001) while generating code for the factory preset table under LTO. `FactoryPresets.cpp` is now compiled without `/GL` and without optimisation on MSVC. (No Windows build of 0.1.0–0.3.0 had succeeded.)
+- macOS CI: the Pickup Learn end-to-end test timed its phases with the wall clock and failed on the slow runner ("No audio is running"). `LearnController` has an optional `clock`; the test now uses the audio time.
+
 ## [0.3.0] - 2026-11-26
 
 ### Added
